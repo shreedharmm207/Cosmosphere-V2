@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import { getDb } from '../db/connection.js';
 import { requireAuth, requirePermission } from '../middleware/rbac.js';
+import { recordAudit } from '../middleware/audit.js';
 
 export const registrationsRouter = new Hono();
 
@@ -89,7 +90,7 @@ registrationsRouter.post('/:eventId', async (c) => {
         WHERE event_id = ? AND usn = ?
       `).get(eventId, usn) as any;
 
-      if (existingReg) {
+      if (existingReg && existingReg.status === 'confirmed') {
         db.exec('ROLLBACK');
         return c.json({
           error: `Student with USN ${usn} is already registered for this event.`,
@@ -108,18 +109,27 @@ registrationsRouter.post('/:eventId', async (c) => {
         }, 422);
       }
 
-      // 5. Generate Reference Code and Persist
-      const regId = `reg_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
-      const randomCode = Math.floor(10000 + Math.random() * 90000);
-      const registrationRef = `REG-CSM-${randomCode}`;
+      // 5. Generate Collision-Proof Reference Code and Persist
+      const regId = existingReg ? existingReg.id : `reg_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+      const randomCode = `${Date.now().toString().slice(-4)}${Math.floor(1000 + Math.random() * 9000)}`;
+      const registrationRef = existingReg ? existingReg.registration_ref : `REG-CSM-${randomCode}`;
       const userId = user ? user.id : null;
 
-      db.prepare(`
-        INSERT INTO event_registrations (
-          id, event_id, user_id, registration_ref, student_name, usn, email,
-          department, semester, section, phone, status
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'confirmed')
-      `).run(regId, eventId, userId, registrationRef, student_name, usn, email, department, semester, section, phone);
+      if (existingReg && existingReg.status === 'cancelled') {
+        // Reactivate previously cancelled registration
+        db.prepare(`
+          UPDATE event_registrations
+          SET user_id = ?, student_name = ?, email = ?, department = ?, semester = ?, section = ?, phone = ?, status = 'confirmed', created_at = datetime('now')
+          WHERE id = ?
+        `).run(userId, student_name, email, department, semester, section, phone, existingReg.id);
+      } else {
+        db.prepare(`
+          INSERT INTO event_registrations (
+            id, event_id, user_id, registration_ref, student_name, usn, email,
+            department, semester, section, phone, status
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'confirmed')
+        `).run(regId, eventId, userId, registrationRef, student_name, usn, email, department, semester, section, phone);
+      }
 
       // Increment count atomically
       db.prepare('UPDATE events SET current_count = current_count + 1 WHERE id = ?').run(eventId);
@@ -267,6 +277,18 @@ registrationsRouter.patch('/:id/cancel', requireAuth(), async (c) => {
     db.prepare('UPDATE events SET current_count = MAX(0, current_count - 1) WHERE id = ?').run(reg.event_id);
 
     db.exec('COMMIT');
+
+    // Record audit if cancelled by coordinator or admin
+    if (user.id !== reg.user_id && (user.roles.includes('super_admin') || user.roles.includes('faculty_coordinator'))) {
+      recordAudit({
+        actorId: user.id,
+        actorEmail: user.email,
+        action: 'REGISTRATION_CANCELLED_BY_COORDINATOR',
+        entityType: 'event_registration',
+        entityId: regId,
+        details: { eventId: reg.event_id, studentUsn: reg.usn, studentName: reg.student_name },
+      });
+    }
     return c.json({ message: 'Registration cancelled successfully.' });
   } catch (err: any) {
     db.exec('ROLLBACK');

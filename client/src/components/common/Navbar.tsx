@@ -134,52 +134,54 @@ export const Navbar: React.FC = () => {
 
           {/* Right Action: Role Switcher & Auth */}
           <div className="hidden md:flex items-center gap-3">
-            {/* Quick Interactive Role Switcher */}
-            <div className="relative">
-              <button
-                onClick={() => setRoleDropdownOpen(!roleDropdownOpen)}
-                className="flex items-center gap-1.5 px-2.5 py-1 text-xs bg-slate-900 hover:bg-slate-800 border border-slate-700 rounded-lg text-slate-300 transition"
-                title="Switch persona for evaluation"
-              >
-                <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
-                <span className="text-slate-400">Role:</span>
-                <span className="font-semibold text-white">{currentRoleLabel}</span>
-                <ChevronDown className="w-3 h-3 text-slate-400" />
-              </button>
+            {/* Quick Interactive Role Switcher (Development / Evaluation Mode Only) */}
+            {import.meta.env.DEV && (
+              <div className="relative">
+                <button
+                  onClick={() => setRoleDropdownOpen(!roleDropdownOpen)}
+                  className="flex items-center gap-1.5 px-2.5 py-1 text-xs bg-slate-900 hover:bg-slate-800 border border-slate-700 rounded-lg text-slate-300 transition"
+                  title="Switch persona for evaluation"
+                >
+                  <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
+                  <span className="text-slate-400">Role:</span>
+                  <span className="font-semibold text-white">{currentRoleLabel}</span>
+                  <ChevronDown className="w-3 h-3 text-slate-400" />
+                </button>
 
-              {roleDropdownOpen && (
-                <div className="absolute right-0 mt-2 w-48 bg-slate-900 border border-slate-800 rounded-xl shadow-2xl py-1 z-50 animate-fadeIn text-xs">
-                  <div className="px-3 py-1.5 text-[10px] font-bold text-slate-500 uppercase tracking-wider border-b border-slate-800">
-                    Switch Test Persona
+                {roleDropdownOpen && (
+                  <div className="absolute right-0 mt-2 w-48 bg-slate-900 border border-slate-800 rounded-xl shadow-2xl py-1 z-50 animate-fadeIn text-xs">
+                    <div className="px-3 py-1.5 text-[10px] font-bold text-slate-500 uppercase tracking-wider border-b border-slate-800">
+                      Switch Test Persona (Dev)
+                    </div>
+                    <button
+                      onClick={() => handleRoleSwitch('super_admin')}
+                      className="w-full text-left px-3 py-2 hover:bg-blue-600/20 text-slate-200 flex items-center justify-between"
+                    >
+                      <span>Super Admin (HOD)</span>
+                      <Shield className="w-3 h-3 text-amber-400" />
+                    </button>
+                    <button
+                      onClick={() => handleRoleSwitch('faculty_coordinator')}
+                      className="w-full text-left px-3 py-2 hover:bg-blue-600/20 text-slate-200"
+                    >
+                      COSMOS Coordinator
+                    </button>
+                    <button
+                      onClick={() => handleRoleSwitch('editor')}
+                      className="w-full text-left px-3 py-2 hover:bg-blue-600/20 text-slate-200"
+                    >
+                      COSMOBIT Editor
+                    </button>
+                    <button
+                      onClick={() => handleRoleSwitch('student')}
+                      className="w-full text-left px-3 py-2 hover:bg-blue-600/20 text-slate-200"
+                    >
+                      CSE Student
+                    </button>
                   </div>
-                  <button
-                    onClick={() => handleRoleSwitch('super_admin')}
-                    className="w-full text-left px-3 py-2 hover:bg-blue-600/20 text-slate-200 flex items-center justify-between"
-                  >
-                    <span>Super Admin (HOD)</span>
-                    <Shield className="w-3 h-3 text-amber-400" />
-                  </button>
-                  <button
-                    onClick={() => handleRoleSwitch('faculty_coordinator')}
-                    className="w-full text-left px-3 py-2 hover:bg-blue-600/20 text-slate-200"
-                  >
-                    COSMOS Coordinator
-                  </button>
-                  <button
-                    onClick={() => handleRoleSwitch('editor')}
-                    className="w-full text-left px-3 py-2 hover:bg-blue-600/20 text-slate-200"
-                  >
-                    COSMOBIT Editor
-                  </button>
-                  <button
-                    onClick={() => handleRoleSwitch('student')}
-                    className="w-full text-left px-3 py-2 hover:bg-blue-600/20 text-slate-200"
-                  >
-                    CSE Student
-                  </button>
-                </div>
-              )}
-            </div>
+                )}
+              </div>
+            )}
 
             {user ? (
               <div className="flex items-center gap-2">

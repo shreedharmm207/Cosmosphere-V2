@@ -11,6 +11,7 @@ interface PDFViewerModalProps {
 }
 
 export const PDFViewerModal: React.FC<PDFViewerModalProps> = ({ issue, isOpen, onClose }) => {
+  const [viewMode, setViewMode] = useState<'real_pdf' | 'editorial'>('real_pdf');
   const [page, setPage] = useState<number>(1);
   const [zoom, setZoom] = useState<number>(100);
   const [downloading, setDownloading] = useState<boolean>(false);
@@ -18,25 +19,26 @@ export const PDFViewerModal: React.FC<PDFViewerModalProps> = ({ issue, isOpen, o
 
   if (!issue) return null;
 
-  const totalPages = 28; // Sample departmental edition length
+  const totalPages = 28;
 
   const handleDownload = async () => {
     try {
       setDownloading(true);
-      await api.registerIssueDownload(issue.id);
+      const res = await api.registerIssueDownload(issue.id);
       setDownloadSuccess(true);
       setTimeout(() => setDownloadSuccess(false), 3000);
 
-      // Trigger download
+      // Trigger download using server-authorized download URL
       const link = document.createElement('a');
-      link.href = issue.pdf_url;
+      link.href = res.downloadUrl || `/api/v1/issues/${issue.id}/file`;
       link.download = `COSMOBIT-Vol${issue.volume}-Iss${issue.issue_number}.pdf`;
       link.target = '_blank';
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
-    } catch (err) {
+    } catch (err: any) {
       console.error('Download registration failed:', err);
+      alert(err.message || 'Download failed');
     } finally {
       setDownloading(false);
     }
@@ -53,43 +55,46 @@ export const PDFViewerModal: React.FC<PDFViewerModalProps> = ({ issue, isOpen, o
       <div className="flex flex-wrap items-center justify-between gap-4 p-3 bg-slate-950/80 border border-slate-800 rounded-xl">
         <div className="flex items-center gap-2">
           <button
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
-            disabled={page <= 1}
-            className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200"
-            title="Previous Page"
+            onClick={() => setViewMode('real_pdf')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+              viewMode === 'real_pdf' ? 'bg-blue-600 text-white' : 'bg-slate-800 text-slate-300 hover:text-white'
+            }`}
           >
-            <ChevronLeft className="w-4 h-4" />
+            Actual PDF Document
           </button>
-          <span className="text-sm font-medium text-slate-300 px-2">
-            Page <span className="text-blue-400 font-bold">{page}</span> of {totalPages}
-          </span>
           <button
-            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-            disabled={page >= totalPages}
-            className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200"
-            title="Next Page"
+            onClick={() => setViewMode('editorial')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+              viewMode === 'editorial' ? 'bg-blue-600 text-white' : 'bg-slate-800 text-slate-300 hover:text-white'
+            }`}
           >
-            <ChevronRight className="w-4 h-4" />
+            Editorial Canvas
           </button>
         </div>
 
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => setZoom((z) => Math.max(75, z - 15))}
-            className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300"
-            title="Zoom Out"
-          >
-            <ZoomOut className="w-4 h-4" />
-          </button>
-          <span className="text-xs font-mono text-slate-400">{zoom}%</span>
-          <button
-            onClick={() => setZoom((z) => Math.min(150, z + 15))}
-            className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300"
-            title="Zoom In"
-          >
-            <ZoomIn className="w-4 h-4" />
-          </button>
-        </div>
+        {viewMode === 'editorial' && (
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              disabled={page <= 1}
+              className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200"
+              title="Previous Page"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+            <span className="text-sm font-medium text-slate-300 px-2">
+              Page <span className="text-blue-400 font-bold">{page}</span> of {totalPages}
+            </span>
+            <button
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              disabled={page >= totalPages}
+              className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200"
+              title="Next Page"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
+        )}
 
         <div className="flex items-center gap-3">
           <button
@@ -112,8 +117,18 @@ export const PDFViewerModal: React.FC<PDFViewerModalProps> = ({ issue, isOpen, o
         </div>
       </div>
 
-      {/* Interactive In-App Document Canvas Preview */}
-      <div className="relative bg-slate-950 rounded-xl border border-slate-800 p-8 flex flex-col items-center justify-center min-h-[500px] overflow-hidden">
+      {viewMode === 'real_pdf' ? (
+        /* Real PDF Viewer */
+        <div className="bg-slate-950 rounded-xl border border-slate-800 overflow-hidden">
+          <iframe
+            src={`/api/v1/issues/${issue.id}/file`}
+            title={issue.title}
+            className="w-full h-[600px] border-0 rounded-xl bg-white"
+          />
+        </div>
+      ) : (
+        /* Interactive In-App Document Canvas Preview */
+        <div className="relative bg-slate-950 rounded-xl border border-slate-800 p-8 flex flex-col items-center justify-center min-h-[500px] overflow-hidden">
         <div
           style={{ transform: `scale(${zoom / 100})`, transformOrigin: 'top center' }}
           className="transition-transform duration-150 w-full max-w-2xl bg-white text-slate-900 rounded-lg shadow-2xl p-10 min-h-[640px] flex flex-col justify-between"
@@ -190,6 +205,7 @@ export const PDFViewerModal: React.FC<PDFViewerModalProps> = ({ issue, isOpen, o
           )}
         </div>
       </div>
+      )}
 
       <div className="flex items-center justify-between text-xs text-slate-400 pt-2 border-t border-slate-800">
         <span>Verified institutional publication • Download count: {issue.download_count}</span>

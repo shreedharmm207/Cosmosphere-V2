@@ -139,4 +139,70 @@ describe('COSMOS Events & Concurrency Registration Suite', () => {
     const updatedEvent = db.prepare('SELECT current_count, max_capacity FROM events WHERE id = ?').get(tightEventId) as any;
     expect(updatedEvent.current_count).toBe(3);
   });
+
+  it('Cancellation correctly decrements event count and rejects repeated cancellation', async () => {
+    const db = getDb();
+
+    // Login student Aditya Rao (has reg_demo_01 for evt_hacksprint_2026)
+    const stLogin = await app.request('/api/v1/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: 'student.cse@jnnce.ac.in',
+        password: 'CosmoStudent2026!',
+      }),
+    });
+    const { token: studentToken } = await stLogin.json();
+
+    const eventBefore = db.prepare('SELECT current_count FROM events WHERE id = ?').get('evt_hacksprint_2026') as any;
+    const initialCount = eventBefore.current_count;
+
+    // 1. First cancellation succeeds
+    const cancelRes = await app.request('/api/v1/registrations/reg_demo_01/cancel', {
+      method: 'PATCH',
+      headers: { Authorization: `Bearer ${studentToken}` },
+    });
+    expect(cancelRes.status).toBe(200);
+
+    const eventAfter = db.prepare('SELECT current_count FROM events WHERE id = ?').get('evt_hacksprint_2026') as any;
+    expect(eventAfter.current_count).toBe(initialCount - 1);
+
+    // 2. Repeated cancellation returns 400 Bad Request and does not decrement again
+    const repeatRes = await app.request('/api/v1/registrations/reg_demo_01/cancel', {
+      method: 'PATCH',
+      headers: { Authorization: `Bearer ${studentToken}` },
+    });
+    expect(repeatRes.status).toBe(400);
+
+    const eventAfterRepeat = db.prepare('SELECT current_count FROM events WHERE id = ?').get('evt_hacksprint_2026') as any;
+    expect(eventAfterRepeat.current_count).toBe(initialCount - 1);
+  });
+
+  it('Re-registration succeeds after cancellation and reactivates the seat', async () => {
+    const db = getDb();
+    const eventBefore = db.prepare('SELECT current_count FROM events WHERE id = ?').get('evt_hacksprint_2026') as any;
+    const countBefore = eventBefore.current_count;
+
+    // Student Aditya Rao re-registers with the same USN 4JN22CS012
+    const reRegRes = await app.request('/api/v1/registrations/evt_hacksprint_2026', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        student_name: 'Aditya Rao',
+        usn: '4JN22CS012',
+        email: 'student.cse@jnnce.ac.in',
+        department: 'CSE',
+        semester: 6,
+        section: 'B',
+        phone: '9481234567',
+      }),
+    });
+
+    expect(reRegRes.status).toBe(201);
+    const data = await reRegRes.json();
+    expect(data.registration.status).toBe('confirmed');
+
+    const eventAfter = db.prepare('SELECT current_count FROM events WHERE id = ?').get('evt_hacksprint_2026') as any;
+    expect(eventAfter.current_count).toBe(countBefore + 1);
+  });
 });

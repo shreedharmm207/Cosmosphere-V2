@@ -7,6 +7,11 @@ export function seedDatabase(db?: DatabaseSync): void {
   const targetDb = db || getDb();
   runMigrations(targetDb);
 
+  if (process.env.NODE_ENV === 'production' && process.env.ALLOW_PROD_SEED !== 'true') {
+    console.warn('⚠️ Seeding skipped: In production, demo accounts and test passwords cannot be automatically seeded. Set ALLOW_PROD_SEED=true to override.');
+    return;
+  }
+
   console.log('Seeding COSMOSPHERE initial records...');
 
   // 1. ROLES & PERMISSIONS

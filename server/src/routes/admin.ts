@@ -92,9 +92,28 @@ adminRouter.post('/users/:id/roles', requireRole('super_admin', 'admin'), async 
 
     const requestedRoles = parsed.data.roles;
 
-    // Safety: only super_admin can grant or revoke super_admin role
-    if (requestedRoles.includes('super_admin') && !actor.roles.includes('super_admin')) {
-      return c.json({ error: 'Only a Super Admin can grant the Super Admin role.' }, 403);
+    // Fetch target user's current roles
+    const currentRolesStmt = db.prepare(`
+      SELECT r.name FROM user_roles ur JOIN roles r ON ur.role_id = r.id WHERE ur.user_id = ?
+    `);
+    const currentRoleNames = (currentRolesStmt.all(targetUserId) as Array<{ name: string }>).map((r) => r.name);
+    const targetIsSuperAdmin = currentRoleNames.includes('super_admin');
+
+    // Safety 1: Only super_admin can modify a super_admin user or grant super_admin
+    if ((targetIsSuperAdmin || requestedRoles.includes('super_admin')) && !actor.roles.includes('super_admin')) {
+      return c.json({ error: 'Forbidden: Only a Super Admin can manage Super Admin roles or accounts.' }, 403);
+    }
+
+    // Safety 2: Prevent locking out the system by revoking the last super_admin
+    if (targetIsSuperAdmin && !requestedRoles.includes('super_admin')) {
+      const superAdminCount = (db.prepare(`
+        SELECT COUNT(DISTINCT user_id) as count FROM user_roles ur
+        JOIN roles r ON ur.role_id = r.id WHERE r.name = 'super_admin'
+      `).get() as any).count;
+
+      if (superAdminCount <= 1) {
+        return c.json({ error: 'Cannot revoke super_admin: System must retain at least one active Super Admin.' }, 400);
+      }
     }
 
     db.exec('BEGIN IMMEDIATE');

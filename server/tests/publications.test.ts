@@ -105,4 +105,37 @@ describe('COSMOBIT Publications & Article Engine Suite', () => {
 
     expect(res.status).toBe(403);
   });
+
+  it('Unauthorized user cannot download or obtain URL for unapproved draft issue', async () => {
+    // iss_vol12_iss2_draft is a draft issue in seed
+    const res = await app.request('/api/v1/issues/iss_vol12_iss2_draft/download', {
+      method: 'POST',
+    });
+    expect(res.status).toBe(403);
+    const data = await res.json();
+    expect(data.error).toContain('Cannot download unapproved draft issue');
+  });
+
+  it('Streaming endpoint GET /:id/file serves real PDF document for published issue', async () => {
+    const res = await app.request('/api/v1/issues/iss_vol12_iss1/file');
+    expect(res.status).toBe(200);
+    expect(res.headers.get('Content-Type')).toContain('application/pdf');
+    expect(res.headers.get('Content-Disposition')).toContain('COSMOBIT-Vol12-Iss1.pdf');
+    const pdfBytes = await res.text();
+    expect(pdfBytes.startsWith('%PDF-1.4')).toBe(true);
+    expect(pdfBytes.includes('%%EOF')).toBe(true);
+  });
+
+  it('Streaming endpoint GET /:id/file blocks unauthenticated access to draft issue', async () => {
+    const res = await app.request('/api/v1/issues/iss_vol12_iss2_draft/file');
+    expect(res.status).toBe(403);
+  });
+
+  it('Editor can access and stream draft issue PDF', async () => {
+    const res = await app.request('/api/v1/issues/iss_vol12_iss2_draft/file', {
+      headers: { Authorization: `Bearer ${editorToken}` },
+    });
+    expect(res.status).toBe(200);
+    expect(res.headers.get('Content-Type')).toContain('application/pdf');
+  });
 });

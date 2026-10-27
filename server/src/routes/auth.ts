@@ -163,8 +163,12 @@ authRouter.get('/me', requireAuth(), async (c) => {
   return c.json({ user });
 });
 
-// 4. DEV LOGIN (Quick role switcher for seamless institutional verification)
+// 4. DEV LOGIN (Disabled in production for security)
 authRouter.post('/dev-login', async (c) => {
+  if (config.disableDevAuth) {
+    return c.json({ error: 'Forbidden: Development authentication is disabled in production.' }, 403);
+  }
+
   try {
     const { role } = await c.req.json();
     const db = getDb();

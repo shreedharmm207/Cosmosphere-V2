@@ -92,4 +92,75 @@ describe('COSMOSPHERE Authentication & Authorization Suite', () => {
 
     expect(res.status).toBe(403);
   });
+
+  it('Development persona switcher is blocked when disableDevAuth is enabled', async () => {
+    // Dynamically toggle disableDevAuth
+    const original = (await import('../src/config.js')).config.disableDevAuth;
+    (await import('../src/config.js')).config.disableDevAuth = true;
+
+    try {
+      const res = await app.request('/api/v1/auth/dev-login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ role: 'super_admin' }),
+      });
+      expect(res.status).toBe(403);
+      const data = await res.json();
+      expect(data.error).toContain('disabled in production');
+    } finally {
+      (await import('../src/config.js')).config.disableDevAuth = original;
+    }
+  });
+
+  it('Prevents regular admin from stripping super_admin from a Super Admin', async () => {
+    // Login as coordinator/admin
+    const loginRes = await app.request('/api/v1/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: 'coordinator.cosmos@jnnce.ac.in',
+        password: 'CosmoCoord2026!',
+      }),
+    });
+    const { token: coordToken } = await loginRes.json();
+
+    // Coordinator attempts to change superadmin's roles to student
+    const res = await app.request('/api/v1/admin/users/usr_superadmin/roles', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${coordToken}`,
+      },
+      body: JSON.stringify({ roles: ['student'] }),
+    });
+
+    expect(res.status).toBe(403);
+  });
+
+  it('Prevents revoking the last remaining super_admin in the institution', async () => {
+    // Login as super admin
+    const loginRes = await app.request('/api/v1/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: 'superadmin@jnnce.ac.in',
+        password: 'CosmoAdmin2026!',
+      }),
+    });
+    const { token: adminToken } = await loginRes.json();
+
+    // Super Admin tries to downgrade themselves when they are the only super admin
+    const res = await app.request('/api/v1/admin/users/usr_superadmin/roles', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${adminToken}`,
+      },
+      body: JSON.stringify({ roles: ['student'] }),
+    });
+
+    expect(res.status).toBe(400);
+    const data = await res.json();
+    expect(data.error).toContain('System must retain at least one active Super Admin');
+  });
 });

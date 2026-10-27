@@ -17,7 +17,9 @@ export const app = new Hono();
 // Global Middlewares
 app.use('*', logger());
 app.use('*', cors({
-  origin: [config.clientUrl, 'http://localhost:5173', 'http://127.0.0.1:5173'],
+  origin: config.isProduction
+    ? [config.clientUrl]
+    : [config.clientUrl, 'http://localhost:5173', 'http://127.0.0.1:5173'],
   credentials: true,
   allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowHeaders: ['Content-Type', 'Authorization'],
@@ -65,7 +67,7 @@ app.onError((err, c) => {
   console.error('Unhandled Server Exception:', err);
   return c.json({
     error: 'Internal Server Error',
-    message: err.message,
+    message: config.isProduction ? 'An unexpected server error occurred.' : err.message,
   }, 500);
 });
 

@@ -1,0 +1,80 @@
+import { Hono } from 'hono';
+import { cors } from 'hono/cors';
+import { logger } from 'hono/logger';
+import { serve } from '@hono/node-server';
+import { config } from './config.js';
+import { authMiddleware } from './middleware/auth.js';
+import { authRouter } from './routes/auth.js';
+import { issuesRouter } from './routes/issues.js';
+import { articlesRouter } from './routes/articles.js';
+import { eventsRouter } from './routes/events.js';
+import { registrationsRouter } from './routes/registrations.js';
+import { adminRouter } from './routes/admin.js';
+import { auditRouter } from './routes/audit.js';
+
+export const app = new Hono();
+
+// Global Middlewares
+app.use('*', logger());
+app.use('*', cors({
+  origin: [config.clientUrl, 'http://localhost:5173', 'http://127.0.0.1:5173'],
+  credentials: true,
+  allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowHeaders: ['Content-Type', 'Authorization'],
+}));
+
+// Security Headers
+app.use('*', async (c, next) => {
+  c.header('X-Content-Type-Options', 'nosniff');
+  c.header('X-Frame-Options', 'DENY');
+  c.header('X-XSS-Protection', '1; mode=block');
+  c.header('Referrer-Policy', 'strict-origin-when-cross-origin');
+  await next();
+});
+
+// Authentication Context Middleware
+app.use('*', authMiddleware);
+
+// Health Check
+app.get('/api/health', (c) => {
+  return c.json({
+    status: 'healthy',
+    platform: 'COSMOSPHERE',
+    institution: config.collegeName,
+    department: config.departmentName,
+    timestamp: new Date().toISOString(),
+  });
+});
+
+// Mount API v1 Routers
+app.route('/api/v1/auth', authRouter);
+app.route('/api/v1/issues', issuesRouter);
+app.route('/api/v1/articles', articlesRouter);
+app.route('/api/v1/events', eventsRouter);
+app.route('/api/v1/registrations', registrationsRouter);
+app.route('/api/v1/admin', adminRouter);
+app.route('/api/v1/audit', auditRouter);
+
+// 404 Handler
+app.notFound((c) => {
+  return c.json({ error: 'Endpoint not found', path: c.req.path }, 404);
+});
+
+// Error Handler
+app.onError((err, c) => {
+  console.error('Unhandled Server Exception:', err);
+  return c.json({
+    error: 'Internal Server Error',
+    message: err.message,
+  }, 500);
+});
+
+// Start Node HTTP Server if executed directly
+if (import.meta.url.endsWith(process.argv[1]) || process.argv[1]?.includes('index.ts') || process.argv[1]?.includes('index.js')) {
+  console.log(`Starting COSMOSPHERE Backend Server on http://${config.host}:${config.port}`);
+  serve({
+    fetch: app.fetch,
+    port: config.port,
+    hostname: config.host,
+  });
+}

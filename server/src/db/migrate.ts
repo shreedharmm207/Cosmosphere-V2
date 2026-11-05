@@ -243,13 +243,42 @@ export function runMigrations(db?: DatabaseSync): void {
   `);
 
   // Dynamically add columns for tables that already existed
+  addColumnIfNotExists(targetDb, 'users', 'bio', 'TEXT');
+  addColumnIfNotExists(targetDb, 'users', 'is_first_login_completed', 'INTEGER NOT NULL DEFAULT 1');
+  addColumnIfNotExists(targetDb, 'users', 'otp_code', 'TEXT');
+  addColumnIfNotExists(targetDb, 'users', 'otp_expires_at', 'TEXT');
+
   addColumnIfNotExists(targetDb, 'events', 'proposed_by', 'TEXT REFERENCES users(id)');
   addColumnIfNotExists(targetDb, 'events', 'approval_status', "TEXT NOT NULL DEFAULT 'approved'");
   addColumnIfNotExists(targetDb, 'events', 'rejection_reason', 'TEXT');
+  addColumnIfNotExists(targetDb, 'events', 'event_type', "TEXT DEFAULT 'Technical'");
+  addColumnIfNotExists(targetDb, 'events', 'participant_details', 'TEXT');
+  addColumnIfNotExists(targetDb, 'events', 'documentation_format', 'TEXT');
+  addColumnIfNotExists(targetDb, 'events', 'event_mode', "TEXT DEFAULT 'Offline'");
+  addColumnIfNotExists(targetDb, 'events', 'prizes_rewards', 'TEXT');
+  addColumnIfNotExists(targetDb, 'events', 'reminder_timing', "TEXT DEFAULT '1 day before'");
+  addColumnIfNotExists(targetDb, 'events', 'poster_url', 'TEXT');
+  addColumnIfNotExists(targetDb, 'events', 'promotional_text', 'TEXT');
+  addColumnIfNotExists(targetDb, 'events', 'report_template', 'TEXT');
+  addColumnIfNotExists(targetDb, 'events', 'post_event_report', 'TEXT');
+  addColumnIfNotExists(targetDb, 'events', 'report_status', "TEXT DEFAULT 'draft'");
+  addColumnIfNotExists(targetDb, 'events', 'certificate_template_url', 'TEXT');
+  addColumnIfNotExists(targetDb, 'events', 'auto_issue_certificates', 'INTEGER NOT NULL DEFAULT 1');
 
   addColumnIfNotExists(targetDb, 'event_registrations', 'attended', 'INTEGER NOT NULL DEFAULT 0');
   addColumnIfNotExists(targetDb, 'event_registrations', 'attended_at', 'TEXT');
   addColumnIfNotExists(targetDb, 'event_registrations', 'verified_by', 'TEXT REFERENCES users(id)');
+
+  addColumnIfNotExists(targetDb, 'event_coordinators', 'usn', 'TEXT');
+
+  addColumnIfNotExists(targetDb, 'achievements', 'status', "TEXT NOT NULL DEFAULT 'approved'");
+  addColumnIfNotExists(targetDb, 'achievements', 'approved_by', 'TEXT REFERENCES users(id)');
+
+  // Ensure 'faculty' role exists
+  targetDb.exec(`
+    INSERT OR IGNORE INTO roles (id, name, description, permissions) VALUES
+    ('role_faculty', 'faculty', 'General Department Faculty Member', '["view_students", "view_reports", "verify_attendance", "view_events"]');
+  `);
 
   console.log('✓ Database schema migrations applied successfully.');
 }

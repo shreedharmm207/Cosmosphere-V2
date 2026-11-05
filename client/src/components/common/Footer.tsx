@@ -1,83 +1,124 @@
 import React from 'react';
-import { Compass, BookOpen, Calendar, ShieldCheck, Heart } from 'lucide-react';
+import { BookOpen, Calendar, ShieldCheck } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 export const Footer: React.FC = () => {
   return (
-    <footer className="w-full border-t border-slate-800/80 bg-slate-950 text-slate-400 text-xs">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
-          {/* Brand Info */}
-          <div className="space-y-3 md:col-span-1">
-            <div className="flex items-center gap-2">
-              <div className="w-6 h-6 rounded-lg bg-blue-600 flex items-center justify-center text-white">
-                <Compass className="w-4 h-4" />
-              </div>
-              <span className="font-display font-extrabold text-base text-white">
-                COSMO<span className="text-blue-400">SPHERE</span>
+    <footer className="w-full border-t editorial-rule bg-canvas-subtle dark:bg-obsidian-subtle text-charcoal dark:text-cream text-xs transition-colors duration-300">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-24">
+        {/* Editorial Top Headline Banner */}
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-12 border-b editorial-rule">
+          <div>
+            <span className="text-[10px] uppercase tracking-editorial font-mono text-olive dark:text-sage font-bold block mb-1">
+              Department of Computer Science & Engineering
+            </span>
+            <h3 className="font-serif text-3xl sm:text-5xl font-black tracking-tight text-charcoal dark:text-cream">
+              COSMOSPHERE
+            </h3>
+          </div>
+          <p className="max-w-md text-xs sm:text-sm text-charcoal-muted dark:text-cream-muted leading-relaxed font-sans">
+            A unified scholarly and participatory medium documenting engineering breakthroughs, student research, and collegiate life at JNNCE.
+          </p>
+        </div>
+
+        {/* Multi-column colophon */}
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-12 pt-12">
+          {/* Institutional Info */}
+          <div className="space-y-4">
+            <span className="text-[10px] uppercase tracking-widest font-mono text-olive dark:text-sage font-bold block">
+              Colophon & Seat
+            </span>
+            <p className="text-charcoal dark:text-cream font-serif text-sm leading-relaxed">
+              Jawaharlal Nehru National College of Engineering
+            </p>
+            <p className="text-xs text-charcoal-muted dark:text-cream-muted font-sans leading-relaxed">
+              Navule, Savalanga Road, Shivamogga — 577204, Karnataka, India.
+            </p>
+            <div className="pt-2">
+              <span className="inline-block py-1 text-[11px] font-mono text-charcoal-subtle dark:text-cream-subtle">
+                Affiliated to VTU Belagavi • AICTE Approved
               </span>
             </div>
-            <p className="text-slate-400 text-xs leading-relaxed">
-              JNNCE Computer Science & Engineering Student Activity & Intelligence Platform.
-            </p>
-            <p className="text-[11px] text-slate-500 font-mono">
-              Jawaharlal Nehru New College of Engineering, Navule, Shivamogga - 577204, Karnataka.
-            </p>
           </div>
 
           {/* COSMOBIT Magazine */}
-          <div className="space-y-2">
-            <h4 className="font-semibold text-slate-200 flex items-center gap-1.5">
-              <BookOpen className="w-3.5 h-3.5 text-blue-400" />
-              <span>COSMOBIT Publications</span>
-            </h4>
-            <p className="text-[11px] text-slate-400 leading-normal">
-              The official CSE technical magazine featuring peer-reviewed student research, faculty essays, and innovation chronicles.
+          <div className="space-y-3">
+            <span className="text-[10px] uppercase tracking-widest font-mono text-olive dark:text-sage font-bold flex items-center gap-1.5">
+              <BookOpen className="w-3.5 h-3.5" />
+              <span>COSMOBIT Press</span>
+            </span>
+            <p className="text-xs text-charcoal-muted dark:text-cream-muted leading-relaxed">
+              Peer-reviewed departmental technical journal published annually with student manuscripts and faculty chronicles.
             </p>
-            <ul className="space-y-1 pt-1">
-              <li><Link to="/magazine" className="hover:text-blue-400 transition">Issue Archive</Link></li>
-              <li><Link to="/articles" className="hover:text-blue-400 transition">Technical Articles</Link></li>
-              <li><Link to="/articles?category=Research" className="hover:text-blue-400 transition">Research Corner</Link></li>
+            <ul className="space-y-2 pt-1 font-semibold uppercase text-[11px] tracking-wider">
+              <li>
+                <Link to="/magazine" className="hover:text-olive dark:hover:text-sage transition">
+                  Issue Catalog
+                </Link>
+              </li>
+              <li>
+                <Link to="/articles" className="hover:text-olive dark:hover:text-sage transition">
+                  Selected Papers
+                </Link>
+              </li>
+              <li>
+                <Link to="/articles?category=Research" className="hover:text-olive dark:hover:text-sage transition">
+                  Research Dossier
+                </Link>
+              </li>
             </ul>
           </div>
 
           {/* COSMOS Forum */}
-          <div className="space-y-2">
-            <h4 className="font-semibold text-slate-200 flex items-center gap-1.5">
-              <Calendar className="w-3.5 h-3.5 text-amber-400" />
-              <span>COSMOS Forum</span>
-            </h4>
-            <p className="text-[11px] text-slate-400 leading-normal">
-              Student & Faculty Forum driving hackathons, workshops, coding championships, and industry interactions.
+          <div className="space-y-3">
+            <span className="text-[10px] uppercase tracking-widest font-mono text-olive dark:text-sage font-bold flex items-center gap-1.5">
+              <Calendar className="w-3.5 h-3.5" />
+              <span>COSMOS Assembly</span>
+            </span>
+            <p className="text-xs text-charcoal-muted dark:text-cream-muted leading-relaxed">
+              Departmental assembly stewarding hackathons, technical symposia, coding leagues, and community masterclasses.
             </p>
-            <ul className="space-y-1 pt-1">
-              <li><Link to="/events" className="hover:text-blue-400 transition">Upcoming Events</Link></li>
-              <li><Link to="/events?category=Hackathon" className="hover:text-blue-400 transition">Hackathons & Fests</Link></li>
-              <li><Link to="/events?category=Workshop" className="hover:text-blue-400 transition">Hands-on Workshops</Link></li>
+            <ul className="space-y-2 pt-1 font-semibold uppercase text-[11px] tracking-wider">
+              <li>
+                <Link to="/events" className="hover:text-olive dark:hover:text-sage transition">
+                  Calendar of Events
+                </Link>
+              </li>
+              <li>
+                <Link to="/events?category=Hackathon" className="hover:text-olive dark:hover:text-sage transition">
+                  Hackathons & Sprints
+                </Link>
+              </li>
+              <li>
+                <Link to="/events?category=Workshop" className="hover:text-olive dark:hover:text-sage transition">
+                  Technical Workshops
+                </Link>
+              </li>
             </ul>
           </div>
 
-          {/* Governance & Institutional Handover */}
-          <div className="space-y-2">
-            <h4 className="font-semibold text-slate-200 flex items-center gap-1.5">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+          {/* Governance & Integrity */}
+          <div className="space-y-3">
+            <span className="text-[10px] uppercase tracking-widest font-mono text-olive dark:text-sage font-bold flex items-center gap-1.5">
+              <ShieldCheck className="w-3.5 h-3.5" />
               <span>Institutional Continuity</span>
-            </h4>
-            <p className="text-[11px] text-slate-400 leading-normal">
-              Engineered with flexible role delegation, access recovery protocols, and full auditability for seamless departmental handovers.
+            </span>
+            <p className="text-xs text-charcoal-muted dark:text-cream-muted leading-relaxed">
+              Structured succession architecture ensuring uninterrupted archival storage, cryptographic role verification, and permanent records.
             </p>
             <div className="pt-2">
-              <span className="inline-block px-2.5 py-1 bg-slate-900 border border-slate-800 rounded text-[11px] text-slate-300 font-mono">
-                Academic Year 2025-2026
+              <span className="inline-block px-2 py-1 bg-canvas dark:bg-obsidian border border-charcoal/15 dark:border-cream/15 text-[10px] font-mono uppercase tracking-wider text-charcoal dark:text-cream">
+                Academic Year 2025–2026
               </span>
             </div>
           </div>
         </div>
 
-        <div className="mt-8 pt-6 border-t border-slate-900 flex flex-col sm:flex-row items-center justify-between text-[11px] text-slate-500 gap-2">
-          <p>© {new Date().getFullYear()} Department of Computer Science & Engineering, JNNCE Shivamogga.</p>
-          <p className="flex items-center gap-1">
-            Built for JNNCE CSE <Heart className="w-3 h-3 text-red-500 fill-red-500" /> One Department. Countless Stories.
+        {/* Bottom Colophon line */}
+        <div className="mt-16 pt-8 border-t editorial-rule flex flex-col sm:flex-row items-baseline justify-between text-[11px] text-charcoal-subtle dark:text-cream-subtle font-mono gap-4">
+          <p>© {new Date().getFullYear()} Department of Computer Science & Engineering, JNNCE.</p>
+          <p className="uppercase tracking-wider">
+            Curated with Editorial Discipline • Published for Knowledge
           </p>
         </div>
       </div>

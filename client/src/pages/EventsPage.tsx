@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { api } from '../services/api';
 import { CosmosEvent } from '../types';
 import { RegisterModal } from '../components/events/RegisterModal';
-import { Calendar, MapPin, Users, Clock, AlertTriangle, ArrowRight, CheckCircle2 } from 'lucide-react';
+import { Calendar, MapPin, Users, Clock, ArrowRight } from 'lucide-react';
 
 export const EventsPage: React.FC = () => {
   const [events, setEvents] = useState<CosmosEvent[]>([]);
@@ -30,30 +30,45 @@ export const EventsPage: React.FC = () => {
   }, [selectedCategory]);
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-10">
-      {/* Header */}
-      <div className="text-center max-w-3xl mx-auto space-y-3">
-        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-950/70 border border-amber-500/20 text-xs font-semibold text-amber-400">
-          <Calendar className="w-3.5 h-3.5" />
-          <span>COSMOS Event Schedule</span>
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-24 space-y-16">
+      {/* Editorial Header */}
+      <div className="border-b editorial-rule pb-12 space-y-6">
+        <div className="flex items-center gap-3">
+          <span className="text-[10px] uppercase tracking-editorial font-mono font-bold text-olive dark:text-sage">
+            COSMOS Forum Assembly
+          </span>
+          <span className="h-px w-12 bg-charcoal/20 dark:bg-cream/20"></span>
+          <span className="text-[10px] uppercase tracking-widest font-mono text-charcoal-subtle dark:text-cream-subtle">
+            Academic Schedule & Sprints
+          </span>
         </div>
-        <h1 className="text-3xl sm:text-5xl font-extrabold text-white font-display">
-          Departmental Events & Hackathons
-        </h1>
-        <p className="text-sm text-slate-300 leading-relaxed">
-          Participate in hands-on workshops, coding sprints, 24-hour hackathons, and guest lectures organized by the COSMOS student-faculty forum.
-        </p>
 
-        {/* Category Filter Pills */}
-        <div className="flex flex-wrap items-center justify-center gap-2 pt-4">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-end">
+          <div className="lg:col-span-8">
+            <h1 className="font-serif text-4xl sm:text-6xl lg:text-7xl font-black text-charcoal dark:text-cream tracking-tight leading-[1.05]">
+              Symposia, Sprints & Masterclasses
+            </h1>
+          </div>
+          <div className="lg:col-span-4">
+            <p className="font-sans text-xs sm:text-sm text-charcoal-muted dark:text-cream-muted leading-relaxed font-normal">
+              Participate in 24-hour engineering hackathons, architecture masterclasses, research workshops, and industry assemblies convened by the COSMOS student-faculty board.
+            </p>
+          </div>
+        </div>
+
+        {/* Category Filter Tabs */}
+        <div className="flex flex-wrap items-center gap-2 pt-6">
+          <span className="text-[10px] uppercase tracking-widest font-mono font-bold text-charcoal-subtle dark:text-cream-subtle mr-2">
+            Discipline:
+          </span>
           {categories.map((cat) => (
             <button
               key={cat}
               onClick={() => setSelectedCategory(cat)}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition ${
+              className={`px-4 py-2 text-xs font-mono uppercase tracking-wider transition ${
                 selectedCategory === cat
-                  ? 'bg-amber-600 text-white shadow-lg shadow-amber-600/25'
-                  : 'bg-slate-900 text-slate-400 hover:text-slate-200 border border-slate-800'
+                  ? 'bg-olive text-canvas dark:bg-sage dark:text-obsidian font-bold'
+                  : 'bg-canvas-subtle dark:bg-obsidian-subtle text-charcoal dark:text-cream hover:bg-charcoal/10 dark:hover:bg-cream/10 border border-charcoal/15 dark:border-cream/15'
               }`}
             >
               {cat}
@@ -62,116 +77,117 @@ export const EventsPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Events List */}
+      {/* Events Agenda / Schedule */}
       {loading ? (
-        <div className="text-center py-20 text-slate-400 text-sm">
-          Loading upcoming events...
+        <div className="text-center py-24 text-charcoal-subtle dark:text-cream-subtle font-mono text-sm">
+          Loading departmental agenda...
         </div>
       ) : events.length === 0 ? (
-        <div className="text-center py-20 cosmic-card rounded-2xl max-w-md mx-auto p-8">
-          <Calendar className="w-10 h-10 text-slate-600 mx-auto mb-3" />
-          <p className="text-sm font-semibold text-slate-300">No events found for this filter</p>
+        <div className="text-center py-24 border border-dashed editorial-rule max-w-lg mx-auto p-12 space-y-3">
+          <Calendar className="w-8 h-8 text-olive dark:text-sage mx-auto" />
+          <h3 className="font-serif text-lg font-bold text-charcoal dark:text-cream">
+            No Scheduled Assemblies
+          </h3>
+          <p className="text-xs text-charcoal-muted dark:text-cream-muted font-sans">
+            There are currently no events registered under the selected discipline.
+          </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+        <div className="divide-y editorial-rule">
           {events.map((evt) => {
             const seatsRemaining = Math.max(0, evt.max_capacity - evt.current_count);
             const isFull = seatsRemaining <= 0;
             const isClosed = evt.is_registration_open !== 1 || new Date(evt.registration_deadline) < new Date();
+            const dateObj = new Date(evt.start_time);
+            const monthStr = dateObj.toLocaleString('en-US', { month: 'short' }).toUpperCase();
+            const dayStr = dateObj.getDate().toString().padStart(2, '0');
 
             let branches: string[] = ['CSE'];
             let semesters: number[] = [1, 2, 3, 4, 5, 6, 7, 8];
             try {
-              branches = JSON.parse(evt.eligible_branches);
-              semesters = JSON.parse(evt.eligible_semesters);
+              branches = typeof evt.eligible_branches === 'string' ? JSON.parse(evt.eligible_branches) : evt.eligible_branches;
+              semesters = Array.isArray(evt.eligible_semesters) ? evt.eligible_semesters : JSON.parse(evt.eligible_semesters);
             } catch {}
 
             return (
               <div
                 key={evt.id}
-                className="cosmic-card rounded-2xl overflow-hidden flex flex-col justify-between group border border-slate-800 hover:border-amber-500/40"
+                className="py-12 first:pt-0 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start group"
               >
-                {/* Banner / Category header */}
-                <div className="relative h-48 bg-slate-950 overflow-hidden">
-                  {evt.banner_url ? (
-                    <img
-                      src={evt.banner_url}
-                      alt={evt.title}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                    />
-                  ) : (
-                    <div className="w-full h-full bg-gradient-to-tr from-slate-900 to-amber-950/40 flex items-center justify-center">
-                      <Calendar className="w-12 h-12 text-slate-700" />
-                    </div>
-                  )}
-                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/30 to-transparent" />
-                  <div className="absolute top-3 left-3">
-                    <span className="px-2.5 py-0.5 rounded text-[10px] font-bold bg-amber-950/80 border border-amber-800 text-amber-300">
-                      {evt.category}
+                {/* Date Plinth (2 Columns) */}
+                <div className="lg:col-span-2 flex items-baseline lg:flex-col lg:items-start gap-3">
+                  <span className="font-serif text-5xl sm:text-6xl font-black text-olive dark:text-sage">
+                    {dayStr}
+                  </span>
+                  <div className="flex flex-col">
+                    <span className="font-mono text-sm font-bold tracking-widest text-charcoal dark:text-cream">
+                      {monthStr} {dateObj.getFullYear()}
                     </span>
-                  </div>
-                  <div className="absolute top-3 right-3">
-                    {isFull ? (
-                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-red-950/80 border border-red-800 text-red-400">
-                        Full Capacity
-                      </span>
-                    ) : isClosed ? (
-                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-900 border border-slate-700 text-slate-400">
-                        Closed
-                      </span>
-                    ) : (
-                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-950/80 border border-emerald-800 text-emerald-400">
-                        {seatsRemaining} Seats Open
-                      </span>
-                    )}
+                    <span className="font-mono text-xs text-charcoal-subtle dark:text-cream-subtle flex items-center gap-1 mt-0.5">
+                      <Clock className="w-3 h-3" />
+                      <span>{dateObj.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                    </span>
                   </div>
                 </div>
 
-                {/* Event Details */}
-                <div className="p-6 flex-1 flex flex-col justify-between space-y-4">
-                  <div className="space-y-3">
-                    <h3 className="text-lg font-bold text-white font-display leading-snug group-hover:text-amber-300 transition-colors">
-                      {evt.title}
-                    </h3>
+                {/* Event Core Details (7 Columns) */}
+                <div className="lg:col-span-7 space-y-4">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <span className="text-[10px] uppercase font-mono tracking-widest font-bold px-2 py-0.5 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 dark:border-cream/15 text-charcoal dark:text-cream">
+                      {evt.category}
+                    </span>
+                    <span className="text-xs font-mono text-charcoal-subtle dark:text-cream-subtle">
+                      {isFull ? (
+                        <span className="text-red-600 dark:text-red-400 font-bold">Booked Out</span>
+                      ) : isClosed ? (
+                        <span className="text-charcoal-subtle dark:text-cream-subtle font-bold">Registration Closed</span>
+                      ) : (
+                        <span className="text-olive dark:text-sage font-bold">{seatsRemaining} seats available</span>
+                      )}
+                    </span>
+                  </div>
 
-                    <p className="text-xs text-slate-400 line-clamp-3 leading-relaxed">
-                      {evt.description}
-                    </p>
+                  <h3 className="font-serif text-2xl sm:text-3xl font-bold text-charcoal dark:text-cream leading-snug group-hover:text-olive dark:group-hover:text-sage transition-colors">
+                    {evt.title}
+                  </h3>
 
-                    <div className="space-y-1.5 text-xs text-slate-300 pt-3 border-t border-slate-800/80">
-                      <div className="flex items-center gap-2">
-                        <Clock className="w-3.5 h-3.5 text-blue-400 flex-shrink-0" />
-                        <span>{new Date(evt.start_time).toLocaleString()}</span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <MapPin className="w-3.5 h-3.5 text-red-400 flex-shrink-0" />
-                        <span className="truncate">{evt.venue}</span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <Users className="w-3.5 h-3.5 text-amber-400 flex-shrink-0" />
-                        <span>Eligible: {branches.join(', ')} (Sem: {semesters.join(', ')})</span>
-                      </div>
+                  <p className="font-sans text-xs sm:text-sm text-charcoal-muted dark:text-cream-muted leading-relaxed font-normal max-w-2xl">
+                    {evt.description}
+                  </p>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 text-xs font-mono text-charcoal-subtle dark:text-cream-subtle">
+                    <div className="flex items-center gap-1.5">
+                      <MapPin className="w-3.5 h-3.5 text-olive dark:text-sage flex-shrink-0" />
+                      <span className="truncate">{evt.venue}</span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <Users className="w-3.5 h-3.5 text-olive dark:text-sage flex-shrink-0" />
+                      <span>Target: {branches.join(', ')} (Sem: {semesters.join(', ')})</span>
                     </div>
                   </div>
+                </div>
 
-                  <div className="pt-4 border-t border-slate-800">
-                    <button
-                      onClick={() => setSelectedEvent(evt)}
-                      disabled={isFull || isClosed}
-                      className="w-full py-2.5 bg-blue-600 hover:bg-blue-500 disabled:opacity-40 disabled:hover:bg-blue-600 text-white rounded-xl text-xs font-semibold transition flex items-center justify-center gap-1.5 shadow-md shadow-blue-600/20"
-                    >
-                      {isFull ? (
-                        <span>Event Booked Out</span>
-                      ) : isClosed ? (
-                        <span>Registration Closed</span>
-                      ) : (
-                        <>
-                          <span>Register for Seat</span>
-                          <ArrowRight className="w-3.5 h-3.5" />
-                        </>
-                      )}
-                    </button>
-                  </div>
+                {/* CTA Action Column (3 Columns) */}
+                <div className="lg:col-span-3 lg:text-right pt-2 lg:pt-0">
+                  <button
+                    onClick={() => setSelectedEvent(evt)}
+                    disabled={isFull || isClosed}
+                    className="btn-editorial-solid w-full sm:w-auto disabled:opacity-30 disabled:pointer-events-none"
+                  >
+                    {isFull ? (
+                      <span>Full Capacity</span>
+                    ) : isClosed ? (
+                      <span>Closed</span>
+                    ) : (
+                      <>
+                        <span>Register Seat</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </>
+                    )}
+                  </button>
+                  <p className="mt-2 text-[10px] font-mono text-charcoal-subtle dark:text-cream-subtle">
+                    Deadline: {new Date(evt.registration_deadline).toLocaleDateString()}
+                  </p>
                 </div>
               </div>
             );

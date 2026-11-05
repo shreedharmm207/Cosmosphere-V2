@@ -33,24 +33,24 @@ export const Modal: React.FC<ModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-fadeIn">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-charcoal/80 dark:bg-black/85 backdrop-blur-sm animate-fadeIn">
       <div
-        className={`relative w-full ${maxWidth} bg-slate-900 border border-blue-500/20 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]`}
+        className={`relative w-full ${maxWidth} bg-canvas dark:bg-obsidian border border-charcoal/20 dark:border-cream/20 shadow-none overflow-hidden flex flex-col max-h-[90vh]`}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800 bg-slate-900/90">
-          <h3 className="text-lg font-bold text-slate-100 flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-blue-500 animate-pulse"></span>
+        {/* Editorial Modal Header */}
+        <div className="flex items-center justify-between px-6 py-5 border-b editorial-rule bg-canvas-subtle dark:bg-obsidian-subtle">
+          <h3 className="font-serif text-lg sm:text-xl font-bold text-charcoal dark:text-cream tracking-tight">
             {title}
           </h3>
           <button
             onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition"
+            className="p-1.5 text-charcoal-subtle dark:text-cream-subtle hover:text-charcoal dark:hover:text-cream hover:bg-charcoal/10 dark:hover:bg-cream/10 transition"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
-        <div className="p-6 overflow-y-auto space-y-4">
+        <div className="p-6 overflow-y-auto space-y-4 text-charcoal dark:text-cream font-sans">
           {children}
         </div>
       </div>

@@ -1,15 +1,28 @@
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>COSMOSPHERE - JNNCE CSE Student Activity & Intelligence Platform</title>
+    <title>COSMOSPHERE — JNNCE Department of Computer Science & Engineering</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;0,800;0,900;1,400;1,600;1,700&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <script>
+      (function() {
+        try {
+          var saved = localStorage.getItem('cosmosphere-theme');
+          var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          if (saved === 'dark' || (!saved && prefersDark)) {
+            document.documentElement.classList.add('dark');
+          } else {
+            document.documentElement.classList.remove('dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
-  <body class="bg-[#0B0F19] text-slate-100 min-h-screen selection:bg-blue-600 selection:text-white">
+  <body class="bg-[#F5F2EB] text-[#1A1A1A] dark:bg-[#181D1A] dark:text-[#E6E3DC] min-h-screen transition-colors duration-300 selection:bg-[#4A5D4E] selection:text-[#F5F2EB] dark:selection:bg-[#8FA895] dark:selection:text-[#181D1A]">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

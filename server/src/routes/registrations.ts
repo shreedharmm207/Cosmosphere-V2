@@ -52,16 +52,6 @@ registrationsRouter.post('/:eventId', async (c) => {
         return c.json({ error: `Event is currently ${event.status}. Registrations are closed.` }, 400);
       }
 
-      if (event.is_registration_open !== 1) {
-        db.exec('ROLLBACK');
-        return c.json({ error: 'Registration for this event has been temporarily closed by coordinators.' }, 400);
-      }
-
-      if (new Date(event.registration_deadline) < new Date()) {
-        db.exec('ROLLBACK');
-        return c.json({ error: 'The registration deadline for this event has passed.' }, 400);
-      }
-
       // 2. Check Eligibility (Branch & Semester)
       try {
         const eligibleBranches: string[] = JSON.parse(event.eligible_branches || '["ALL"]');
@@ -81,6 +71,16 @@ registrationsRouter.post('/:eventId', async (c) => {
         }
       } catch {
         // ignore JSON parse issue and allow
+      }
+
+      if (event.is_registration_open !== 1) {
+        db.exec('ROLLBACK');
+        return c.json({ error: 'Registration for this event has been temporarily closed by coordinators.' }, 400);
+      }
+
+      if (new Date(event.registration_deadline) < new Date()) {
+        db.exec('ROLLBACK');
+        return c.json({ error: 'The registration deadline for this event has passed.' }, 400);
       }
 
       // 3. Check Duplicate Registration (USN + Event)
@@ -185,10 +185,18 @@ registrationsRouter.get('/my', requireAuth(), async (c) => {
   return c.json({ registrations });
 });
 
-// 3. GET ATTENDEES FOR AN EVENT (Coordinator / Admin)
-registrationsRouter.get('/event/:eventId', requireAuth(), requirePermission('events:read'), async (c) => {
+// 3. GET ATTENDEES FOR AN EVENT (Coordinator / Admin / Assigned Student Coordinator)
+registrationsRouter.get('/event/:eventId', requireAuth(), async (c) => {
   const eventId = c.req.param('eventId');
+  const user = c.get('user')!;
   const db = getDb();
+
+  const isGlobalCoordinator = user.roles.includes('super_admin') || user.roles.includes('admin') || user.roles.includes('faculty_coordinator');
+  const isAssignedEventCoordinator = db.prepare('SELECT id FROM event_coordinators WHERE event_id = ? AND user_id = ?').get(eventId, user.id);
+
+  if (!isGlobalCoordinator && !isAssignedEventCoordinator) {
+    return c.json({ error: 'Unauthorized: Event coordinator privileges required for this event.' }, 403);
+  }
 
   const event = db.prepare('SELECT id, title, max_capacity, current_count FROM events WHERE id = ?').get(eventId);
   if (!event) {
@@ -196,7 +204,7 @@ registrationsRouter.get('/event/:eventId', requireAuth(), requirePermission('eve
   }
 
   const attendees = db.prepare(`
-    SELECT id, registration_ref, student_name, usn, email, department, semester, section, phone, status, created_at
+    SELECT id, registration_ref, student_name, usn, email, department, semester, section, phone, status, attended, attended_at, created_at
     FROM event_registrations
     WHERE event_id = ?
     ORDER BY created_at ASC
@@ -205,10 +213,18 @@ registrationsRouter.get('/event/:eventId', requireAuth(), requirePermission('eve
   return c.json({ event, attendees });
 });
 
-// 4. EXPORT ATTENDEES AS CSV (Coordinator / Admin)
-registrationsRouter.get('/event/:eventId/export', requireAuth(), requirePermission('events:export'), async (c) => {
+// 4. EXPORT ATTENDEES AS CSV (Coordinator / Admin / Assigned Student Coordinator)
+registrationsRouter.get('/event/:eventId/export', requireAuth(), async (c) => {
   const eventId = c.req.param('eventId');
+  const user = c.get('user')!;
   const db = getDb();
+
+  const isGlobalCoordinator = user.roles.includes('super_admin') || user.roles.includes('admin') || user.roles.includes('faculty_coordinator');
+  const isAssignedEventCoordinator = db.prepare('SELECT id FROM event_coordinators WHERE event_id = ? AND user_id = ?').get(eventId, user.id);
+
+  if (!isGlobalCoordinator && !isAssignedEventCoordinator) {
+    return c.json({ error: 'Unauthorized: Event coordinator privileges required.' }, 403);
+  }
 
   const event = db.prepare('SELECT title FROM events WHERE id = ?').get(eventId) as any;
   if (!event) {
@@ -216,14 +232,14 @@ registrationsRouter.get('/event/:eventId/export', requireAuth(), requirePermissi
   }
 
   const attendees = db.prepare(`
-    SELECT registration_ref, student_name, usn, email, department, semester, section, phone, status, created_at
+    SELECT registration_ref, student_name, usn, email, department, semester, section, phone, status, attended, attended_at, created_at
     FROM event_registrations
     WHERE event_id = ?
     ORDER BY created_at ASC
   `).all(eventId) as any[];
 
   // Build CSV
-  const headers = ['Registration Ref', 'Student Name', 'USN', 'Email', 'Department', 'Semester', 'Section', 'Phone', 'Status', 'Registered At'];
+  const headers = ['Registration Ref', 'Student Name', 'USN', 'Email', 'Department', 'Semester', 'Section', 'Phone', 'Status', 'Attended', 'Attendance Verified At', 'Registered At'];
   const rows = attendees.map((a) => [
     `"${a.registration_ref}"`,
     `"${a.student_name.replace(/"/g, '""')}"`,
@@ -234,6 +250,8 @@ registrationsRouter.get('/event/:eventId/export', requireAuth(), requirePermissi
     `"${a.section}"`,
     `"${a.phone}"`,
     `"${a.status}"`,
+    a.attended === 1 ? 'YES' : 'NO',
+    `"${a.attended_at || ''}"`,
     `"${a.created_at}"`,
   ].join(','));
 
@@ -293,5 +311,167 @@ registrationsRouter.patch('/:id/cancel', requireAuth(), async (c) => {
   } catch (err: any) {
     db.exec('ROLLBACK');
     return c.json({ error: 'Cancellation failed', message: err.message }, 500);
+  }
+});
+
+// 6. ATTENDANCE VERIFICATION & STAMPING (Faculty Coordinator, Admin, or Assigned Student Coordinator)
+registrationsRouter.patch('/:id/attendance', requireAuth(), async (c) => {
+  const regId = c.req.param('id');
+  const user = c.get('user')!;
+  const db = getDb();
+
+  const reg = db.prepare('SELECT * FROM event_registrations WHERE id = ?').get(regId) as any;
+  if (!reg) {
+    return c.json({ error: 'Registration not found' }, 404);
+  }
+
+  const isGlobalCoordinator = user.roles.includes('super_admin') || user.roles.includes('admin') || user.roles.includes('faculty_coordinator');
+  const isAssignedEventCoordinator = db.prepare('SELECT id FROM event_coordinators WHERE event_id = ? AND user_id = ?').get(reg.event_id, user.id);
+
+  if (!isGlobalCoordinator && !isAssignedEventCoordinator) {
+    return c.json({ error: 'Unauthorized: You are not authorized to verify attendance for this event.' }, 403);
+  }
+
+  const { attended } = await c.req.json();
+  const willAttend = attended === true || attended === 1 || attended === '1';
+
+  db.prepare(`
+    UPDATE event_registrations
+    SET attended = ?, attended_at = ?, verified_by = ?, status = ?
+    WHERE id = ?
+  `).run(
+    willAttend ? 1 : 0,
+    willAttend ? new Date().toISOString() : null,
+    willAttend ? user.id : null,
+    willAttend ? 'attended' : 'confirmed',
+    regId
+  );
+
+  // If newly marked attended, automatically grant participation badge if student has user account
+  if (willAttend && reg.user_id) {
+    const event = db.prepare('SELECT category, title FROM events WHERE id = ?').get(reg.event_id) as any;
+    let badgeCode = 'WORKSHOP_PRACTITIONER';
+    if (event?.category === 'Hackathon') badgeCode = 'HACKATHON_PIONEER';
+    else if (event?.category === 'Cultural') badgeCode = 'CULTURAL_VIRTUOSO';
+    else if (event?.category === 'Sports') badgeCode = 'SPORTS_CHAMPION';
+
+    const badge = db.prepare('SELECT id FROM badges WHERE code = ?').get(badgeCode) as any;
+    if (badge) {
+      db.prepare(`
+        INSERT OR IGNORE INTO user_badges (id, user_id, badge_id, event_id, awarded_at)
+        VALUES (?, ?, ?, ?, datetime('now'))
+      `).run(`ub_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`, reg.user_id, badge.id, reg.event_id);
+    }
+  }
+
+  return c.json({
+    message: willAttend ? `Attendance verified for ${reg.student_name} (${reg.usn})` : `Attendance revoked for ${reg.student_name}`,
+    attended: willAttend ? 1 : 0,
+  });
+});
+
+// 7. 1-CLICK INSTANT REGISTRATION FOR LOGGED-IN STUDENTS
+registrationsRouter.post('/:eventId/quick', requireAuth(), async (c) => {
+  const eventId = c.req.param('eventId');
+  const user = c.get('user')!;
+  const db = getDb();
+
+  if (!user.usn) {
+    return c.json({ error: 'Profile incomplete: USN is required for event registration.' }, 400);
+  }
+
+  const student_name = user.full_name;
+  const usn = user.usn.trim().toUpperCase();
+  const email = user.email;
+  const department = user.department || 'CSE';
+  const semester = Number(user.semester) || 6;
+  const section = (user.section || 'A').trim().toUpperCase();
+  const phone = user.phone || 'N/A';
+
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const event = db.prepare(`
+      SELECT id, title, max_capacity, current_count, registration_deadline,
+             is_registration_open, status, eligible_branches, eligible_semesters
+      FROM events WHERE id = ?
+    `).get(eventId) as any;
+
+    if (!event) {
+      db.exec('ROLLBACK');
+      return c.json({ error: 'Event not found.' }, 404);
+    }
+
+    if (event.status !== 'upcoming' && event.status !== 'ongoing') {
+      db.exec('ROLLBACK');
+      return c.json({ error: `Event is currently ${event.status}. Registrations are closed.` }, 400);
+    }
+
+    if (event.is_registration_open !== 1) {
+      db.exec('ROLLBACK');
+      return c.json({ error: 'Registration for this event is closed.' }, 400);
+    }
+
+    if (new Date(event.registration_deadline) < new Date()) {
+      db.exec('ROLLBACK');
+      return c.json({ error: 'Registration deadline has passed.' }, 400);
+    }
+
+    // Check duplicate
+    const existingReg = db.prepare(`
+      SELECT id, registration_ref, status FROM event_registrations WHERE event_id = ? AND usn = ?
+    `).get(eventId, usn) as any;
+
+    if (existingReg && existingReg.status === 'confirmed') {
+      db.exec('ROLLBACK');
+      return c.json({
+        message: 'You are already registered for this event.',
+        registration_ref: existingReg.registration_ref,
+        alreadyRegistered: true,
+      }, 200);
+    }
+
+    if (event.current_count >= event.max_capacity) {
+      db.exec('ROLLBACK');
+      return c.json({ error: 'Event is fully booked. Maximum capacity reached.' }, 422);
+    }
+
+    const regId = existingReg ? existingReg.id : `reg_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    const randomCode = `${Date.now().toString().slice(-4)}${Math.floor(1000 + Math.random() * 9000)}`;
+    const registrationRef = existingReg ? existingReg.registration_ref : `REG-CSM-${randomCode}`;
+
+    if (existingReg && existingReg.status === 'cancelled') {
+      db.prepare(`
+        UPDATE event_registrations
+        SET user_id = ?, student_name = ?, email = ?, department = ?, semester = ?, section = ?, phone = ?, status = 'confirmed', created_at = datetime('now')
+        WHERE id = ?
+      `).run(user.id, student_name, email, department, semester, section, phone, existingReg.id);
+    } else {
+      db.prepare(`
+        INSERT INTO event_registrations (
+          id, event_id, user_id, registration_ref, student_name, usn, email,
+          department, semester, section, phone, status
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'confirmed')
+      `).run(regId, eventId, user.id, registrationRef, student_name, usn, email, department, semester, section, phone);
+    }
+
+    db.prepare('UPDATE events SET current_count = current_count + 1 WHERE id = ?').run(eventId);
+    db.exec('COMMIT');
+
+    return c.json({
+      message: '1-Click Registration successful! Pass confirmed.',
+      registration: {
+        id: regId,
+        event_id: eventId,
+        event_title: event.title,
+        registration_ref: registrationRef,
+        student_name,
+        usn,
+        status: 'confirmed',
+        registered_at: new Date().toISOString(),
+      },
+    }, 201);
+  } catch (err: any) {
+    db.exec('ROLLBACK');
+    return c.json({ error: '1-Click Registration failed', message: err.message }, 500);
   }
 });

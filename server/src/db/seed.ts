@@ -423,9 +423,9 @@ COSMOS was inaugurated to give students a sandbox beyond the academic syllabus. 
       description: 'A 2-day hands-on masterclass covering containerization, microservice orchestration, ingress routing, and observability with Prometheus.',
       banner_url: 'https://images.unsplash.com/photo-1667372393119-3d4c48d07fc9?q=80&w=1200&auto=format&fit=crop',
       venue: 'Lab 4 (Network & Systems Lab), CSE Block',
-      start_time: '2026-11-05T10:00:00Z',
-      end_time: '2026-11-06T16:30:00Z',
-      registration_deadline: '2026-11-03T18:00:00Z',
+      start_time: '2026-12-15T10:00:00Z',
+      end_time: '2026-12-16T16:30:00Z',
+      registration_deadline: '2026-12-14T18:00:00Z',
       max_capacity: 60,
       current_count: 1,
       eligible_branches: JSON.stringify(['CSE', 'ISE', 'AIML']),
@@ -448,6 +448,44 @@ COSMOS was inaugurated to give students a sandbox beyond the academic syllabus. 
       max_capacity: 150,
       current_count: 0,
       eligible_branches: JSON.stringify(['ALL']),
+      eligible_semesters: JSON.stringify([1, 2, 3, 4, 5, 6, 7, 8]),
+      is_registration_open: 1,
+      status: 'upcoming',
+      created_by: 'usr_coordinator',
+    },
+    {
+      id: 'evt_cultural_symphony_2026',
+      title: 'COSMOS Kala-Utsav 2026: Departmental Cultural & Literary Fest',
+      slug: 'cosmos-kala-utsav-2026',
+      category: 'Cultural',
+      description: 'Celebrate artistic expression, literary debates, music, photography, and theatrical performances organized by CSE students and faculty.',
+      banner_url: 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?q=80&w=1200&auto=format&fit=crop',
+      venue: 'JNNCE Open Air Theatre & MBA Auditorium',
+      start_time: '2026-11-28T10:00:00Z',
+      end_time: '2026-11-28T21:00:00Z',
+      registration_deadline: '2026-11-26T18:00:00Z',
+      max_capacity: 250,
+      current_count: 0,
+      eligible_branches: JSON.stringify(['ALL']),
+      eligible_semesters: JSON.stringify([1, 2, 3, 4, 5, 6, 7, 8]),
+      is_registration_open: 1,
+      status: 'upcoming',
+      created_by: 'usr_coordinator',
+    },
+    {
+      id: 'evt_sports_esports_2026',
+      title: 'CSE Inter-Batch Sports & E-Sports League 2026',
+      slug: 'cse-inter-batch-sports-league-2026',
+      category: 'Sports',
+      description: 'Annual inter-batch sports tournament featuring Box Cricket, Badminton, Table Tennis, Chess, and Valorant/FIFA E-Sports showdowns.',
+      banner_url: 'https://images.unsplash.com/photo-1511512578047-dfb367046420?q=80&w=1200&auto=format&fit=crop',
+      venue: 'JNNCE Indoor Sports Complex & Football Grounds',
+      start_time: '2026-12-02T08:30:00Z',
+      end_time: '2026-12-04T18:00:00Z',
+      registration_deadline: '2026-11-30T18:00:00Z',
+      max_capacity: 180,
+      current_count: 0,
+      eligible_branches: JSON.stringify(['CSE', 'ISE', 'AIML']),
       eligible_semesters: JSON.stringify([1, 2, 3, 4, 5, 6, 7, 8]),
       is_registration_open: 1,
       status: 'upcoming',
@@ -568,6 +606,245 @@ COSMOS was inaugurated to give students a sandbox beyond the academic syllabus. 
     'cosmosphere_core',
     JSON.stringify({ event: 'Initial schema migration & seed data loaded' })
   );
+
+  // 9. BADGES & PARTICIPATION ACHIEVEMENTS
+  const badges = [
+    {
+      id: 'bdg_hackathon_pioneer',
+      code: 'HACKATHON_PIONEER',
+      title: 'Hackathon Pioneer',
+      description: 'Endured and completed a full-scale 24-hour departmental hackathon sprint.',
+      icon: 'Zap',
+      category: 'technical',
+    },
+    {
+      id: 'bdg_workshop_ace',
+      code: 'WORKSHOP_PRACTITIONER',
+      title: 'Systems Practitioner',
+      description: 'Mastered practical cloud-native architectures in hands-on departmental labs.',
+      icon: 'Award',
+      category: 'technical',
+    },
+    {
+      id: 'bdg_cultural_virtuoso',
+      code: 'CULTURAL_VIRTUOSO',
+      title: 'Cultural Virtuoso',
+      description: 'Stood on stage celebrating performing arts, literary debates, or cultural fests.',
+      icon: 'Sparkles',
+      category: 'cultural',
+    },
+    {
+      id: 'bdg_sports_champion',
+      code: 'SPORTS_CHAMPION',
+      title: 'Athletic Champion',
+      description: 'Represented batch with vigor in departmental tournaments or competitive e-sports.',
+      icon: 'Trophy',
+      category: 'sports',
+    },
+    {
+      id: 'bdg_first_place',
+      code: 'CHAMPIONSHIP_FIRST',
+      title: '1st Place Laureate',
+      description: 'Clinched the coveted first place in an inter-departmental technical showdown.',
+      icon: 'Crown',
+      category: 'excellence',
+    },
+    {
+      id: 'bdg_research_scholar',
+      code: 'RESEARCH_SCHOLAR',
+      title: 'Peer-Reviewed Scholar',
+      description: 'Authored an approved paper or technical monograph published in COSMOBIT.',
+      icon: 'BookOpen',
+      category: 'research',
+    },
+  ];
+
+  const insertBadgeStmt = targetDb.prepare(`
+    INSERT OR REPLACE INTO badges (id, code, title, description, icon, category)
+    VALUES (?, ?, ?, ?, ?, ?)
+  `);
+  for (const b of badges) {
+    insertBadgeStmt.run(b.id, b.code, b.title, b.description, b.icon, b.category);
+  }
+
+  // 10. USER BADGES
+  const userBadges = [
+    { id: 'ub_01', user_id: 'usr_student', badge_id: 'bdg_hackathon_pioneer', event_id: 'evt_hacksprint_2026' },
+    { id: 'ub_02', user_id: 'usr_student', badge_id: 'bdg_workshop_ace', event_id: 'evt_k8s_workshop_2026' },
+    { id: 'ub_03', user_id: 'usr_student', badge_id: 'bdg_first_place', event_id: 'evt_hacksprint_2026' },
+  ];
+
+  const insertUserBadgeStmt = targetDb.prepare(`
+    INSERT OR REPLACE INTO user_badges (id, user_id, badge_id, event_id)
+    VALUES (?, ?, ?, ?)
+  `);
+  for (const ub of userBadges) {
+    insertUserBadgeStmt.run(ub.id, ub.user_id, ub.badge_id, ub.event_id);
+  }
+
+  // 11. EVENT COORDINATOR DELEGATION (Aditya Rao assigned to HackSprint)
+  const insertCoordinatorStmt = targetDb.prepare(`
+    INSERT OR REPLACE INTO event_coordinators (id, event_id, user_id, role, assigned_by)
+    VALUES (?, ?, ?, ?, ?)
+  `);
+  insertCoordinatorStmt.run('coord_hs_aditya', 'evt_hacksprint_2026', 'usr_student', 'student_coordinator', 'usr_coordinator');
+
+  // Mark Aditya's attendance as verified
+  targetDb.prepare(`
+    UPDATE event_registrations
+    SET attended = 1, attended_at = '2026-11-20 10:30:00', verified_by = 'usr_coordinator'
+    WHERE id = 'reg_demo_01'
+  `).run();
+
+  // 12. VERIFIABLE CERTIFICATES
+  const certificates = [
+    {
+      id: 'cert_hack_2026_01',
+      certificate_ref: 'CERT-JNNCE-HACK-001',
+      event_id: 'evt_hacksprint_2026',
+      user_id: 'usr_student',
+      recipient_name: 'Aditya Rao',
+      recipient_usn: '4JN22CS012',
+      type: 'winner_1st',
+      title: 'First Place Winner — COSMOS HackSprint 2026',
+      description: 'Awarded for architecting autonomous edge micro-controller mesh systems during the 24-hour hack marathon.',
+      issued_by: 'usr_coordinator',
+    },
+    {
+      id: 'cert_ws_2026_02',
+      certificate_ref: 'CERT-JNNCE-WS-002',
+      event_id: 'evt_k8s_workshop_2026',
+      user_id: 'usr_student',
+      recipient_name: 'Aditya Rao',
+      recipient_usn: '4JN22CS012',
+      type: 'participation',
+      title: 'Certificate of Hands-on Mastery — Cloud-Native Kubernetes',
+      description: 'Successfully deployed and debugged microservice topologies, ingress gateways, and observability clusters.',
+      issued_by: 'usr_coordinator',
+    },
+  ];
+
+  const insertCertStmt = targetDb.prepare(`
+    INSERT OR REPLACE INTO certificates (
+      id, certificate_ref, event_id, user_id, recipient_name, recipient_usn, type, title, description, issued_by
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+  for (const c of certificates) {
+    insertCertStmt.run(c.id, c.certificate_ref, c.event_id, c.user_id, c.recipient_name, c.recipient_usn, c.type, c.title, c.description, c.issued_by);
+  }
+
+  // 13. ACHIEVEMENTS & HIGHLIGHTS (Public Wall / Extracted from Magazine)
+  const achievements = [
+    {
+      id: 'ach_sih_2025',
+      title: 'Smart India Hackathon 2025 National Winners (1st Prize, AI Track)',
+      category: 'Hackathon Win',
+      description: 'JNNCE CSE Team BinaryBytes represented Karnataka at the national grand finale and secured the 1st prize with a Rs. 1,00,000 cash award for decentralized crop disease diagnostics.',
+      student_name: 'Aditya Rao, Sneha Patil & Team',
+      usn: '4JN22CS012',
+      academic_year: '2025-2026',
+      source_magazine_id: 'iss_vol12_iss1',
+      source_event_id: 'evt_hacksprint_2026',
+      image_url: 'https://images.unsplash.com/photo-1522071820081-009f0129c71c?q=80&w=1200&auto=format&fit=crop',
+    },
+    {
+      id: 'ach_ieee_paper',
+      title: 'Best Research Paper Award — IEEE International Conference on Edge Networks',
+      category: 'Research Publication',
+      description: 'Published in COSMOBIT Vol 12 and indexed in IEEE Xplore: "Provably Correct Memory-Safe Dialects for Micro-Controller Real-Time Operating Systems".',
+      student_name: 'Kavya R. Bhat & Dr. Nirmala Shivanand',
+      usn: '4JN21CS045',
+      academic_year: '2025-2026',
+      source_magazine_id: 'iss_vol12_iss1',
+      source_event_id: null,
+      image_url: 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?q=80&w=1200&auto=format&fit=crop',
+    },
+    {
+      id: 'ach_vtu_rank',
+      title: 'VTU University 4th Rank in Computer Science & Engineering',
+      category: 'University Rank',
+      description: 'Excellence across 8 semesters with cumulative 9.84 CGPA, celebrated in the departmental honours roll of COSMOBIT.',
+      student_name: 'Pooja Hegde',
+      usn: '4JN20CS088',
+      academic_year: '2024-2025',
+      source_magazine_id: 'iss_vol11_iss2',
+      source_event_id: null,
+      image_url: 'https://images.unsplash.com/photo-1523240795612-9a054b0db644?q=80&w=1200&auto=format&fit=crop',
+    },
+    {
+      id: 'ach_patent_grant',
+      title: 'Indian Patent Published: Fault-Tolerant Distributed Consensus for Constrained Silicon',
+      category: 'Patent Publication',
+      description: 'Joint intellectual property authored by faculty coordinator Prof. Chethan K. S. and undergraduate researchers.',
+      student_name: 'Prof. Chethan K. S. & Aditya Rao',
+      usn: '4JN22CS012',
+      academic_year: '2025-2026',
+      source_magazine_id: 'iss_vol12_iss1',
+      source_event_id: null,
+      image_url: 'https://images.unsplash.com/photo-1485827404703-89b55fcc595e?q=80&w=1200&auto=format&fit=crop',
+    },
+  ];
+
+  const insertAchStmt = targetDb.prepare(`
+    INSERT OR REPLACE INTO achievements (
+      id, title, category, description, student_name, usn, academic_year,
+      source_magazine_id, source_event_id, image_url
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+  for (const ach of achievements) {
+    insertAchStmt.run(
+      ach.id, ach.title, ach.category, ach.description, ach.student_name,
+      ach.usn, ach.academic_year, ach.source_magazine_id, ach.source_event_id, ach.image_url
+    );
+  }
+
+  // 14. NOTIFICATIONS & TIMELY BROADCASTS
+  const notifications = [
+    {
+      id: 'notif_01',
+      title: 'COSMOS HackSprint 2026: Team Registrations Open',
+      message: '24-hour innovation marathon registrations are now live for Semesters 3 through 8. Reserve your lab bench early!',
+      category: 'event',
+      target_audience: 'all',
+      event_id: 'evt_hacksprint_2026',
+      created_by: 'usr_coordinator',
+    },
+    {
+      id: 'notif_02',
+      title: 'COSMOS Kala-Utsav 2026: Stage & Literary Entries Invited',
+      message: 'Calling dancers, dramatists, poets, and musicians! Submit your cultural participation requests by Nov 26.',
+      category: 'cultural',
+      target_audience: 'all',
+      event_id: 'evt_cultural_symphony_2026',
+      created_by: 'usr_coordinator',
+    },
+    {
+      id: 'notif_03',
+      title: 'CSE Sports & E-Sports League: Fixture Draws',
+      message: 'Tournament draws for Box Cricket, Badminton, and Valorant inter-batch matches have been finalized.',
+      category: 'sports',
+      target_audience: 'all',
+      event_id: 'evt_sports_esports_2026',
+      created_by: 'usr_coordinator',
+    },
+    {
+      id: 'notif_04',
+      title: 'COSMOBIT Vol. 13 Call for Research Papers & Student Articles',
+      message: 'Editorial board is accepting student manuscripts, survey papers, and technical artwork for the upcoming print volume.',
+      category: 'magazine',
+      target_audience: 'all',
+      event_id: null,
+      created_by: 'usr_editor',
+    },
+  ];
+
+  const insertNotifStmt = targetDb.prepare(`
+    INSERT OR REPLACE INTO notifications (id, title, message, category, target_audience, event_id, created_by)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+  `);
+  for (const n of notifications) {
+    insertNotifStmt.run(n.id, n.title, n.message, n.category, n.target_audience, n.event_id, n.created_by);
+  }
 
   console.log('✓ COSMOSPHERE initial seed completed successfully.');
 }

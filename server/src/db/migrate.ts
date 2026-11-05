@@ -1,6 +1,18 @@
 import { DatabaseSync } from 'node:sqlite';
 import { getDb } from './connection.js';
 
+function addColumnIfNotExists(db: DatabaseSync, table: string, column: string, typeDef: string) {
+  try {
+    const tableInfo = db.prepare(`PRAGMA table_info(${table})`).all() as any[];
+    const exists = tableInfo.some((col: any) => col.name === column);
+    if (!exists) {
+      db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${typeDef}`);
+    }
+  } catch (e) {
+    // ignore
+  }
+}
+
 export function runMigrations(db?: DatabaseSync): void {
   const targetDb = db || getDb();
 
@@ -124,7 +136,79 @@ export function runMigrations(db?: DatabaseSync): void {
       UNIQUE (event_id, usn)
     );
 
-    -- 8. AUDIT LOGS
+    -- 8. EVENT COORDINATORS (Per-Event Delegation)
+    CREATE TABLE IF NOT EXISTS event_coordinators (
+      id TEXT PRIMARY KEY,
+      event_id TEXT NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      role TEXT NOT NULL DEFAULT 'student_coordinator',
+      assigned_by TEXT REFERENCES users(id),
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE (event_id, user_id)
+    );
+
+    -- 9. BADGES & GAMIFIED PARTICIPATION REWARDS
+    CREATE TABLE IF NOT EXISTS badges (
+      id TEXT PRIMARY KEY,
+      code TEXT UNIQUE NOT NULL,
+      title TEXT NOT NULL,
+      description TEXT NOT NULL,
+      icon TEXT NOT NULL,
+      category TEXT NOT NULL DEFAULT 'participation'
+    );
+
+    CREATE TABLE IF NOT EXISTS user_badges (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      badge_id TEXT NOT NULL REFERENCES badges(id) ON DELETE CASCADE,
+      event_id TEXT REFERENCES events(id) ON DELETE SET NULL,
+      awarded_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE (user_id, badge_id, event_id)
+    );
+
+    -- 10. VERIFIABLE CERTIFICATES (Participants & Winners)
+    CREATE TABLE IF NOT EXISTS certificates (
+      id TEXT PRIMARY KEY,
+      certificate_ref TEXT UNIQUE NOT NULL,
+      event_id TEXT NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      recipient_name TEXT NOT NULL,
+      recipient_usn TEXT NOT NULL,
+      type TEXT NOT NULL DEFAULT 'participation',
+      title TEXT NOT NULL,
+      description TEXT,
+      issued_at TEXT NOT NULL DEFAULT (datetime('now')),
+      issued_by TEXT REFERENCES users(id)
+    );
+
+    -- 11. ACHIEVEMENTS & HIGHLIGHTS (Public Wall / Extracted from Magazine)
+    CREATE TABLE IF NOT EXISTS achievements (
+      id TEXT PRIMARY KEY,
+      title TEXT NOT NULL,
+      category TEXT NOT NULL,
+      description TEXT NOT NULL,
+      student_name TEXT NOT NULL,
+      usn TEXT,
+      academic_year TEXT NOT NULL,
+      source_magazine_id TEXT REFERENCES magazine_issues(id) ON DELETE SET NULL,
+      source_event_id TEXT REFERENCES events(id) ON DELETE SET NULL,
+      image_url TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    -- 12. NOTIFICATIONS & TIMELY BROADCASTS
+    CREATE TABLE IF NOT EXISTS notifications (
+      id TEXT PRIMARY KEY,
+      title TEXT NOT NULL,
+      message TEXT NOT NULL,
+      category TEXT NOT NULL DEFAULT 'general',
+      target_audience TEXT NOT NULL DEFAULT 'all',
+      event_id TEXT REFERENCES events(id) ON DELETE SET NULL,
+      created_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    -- 13. AUDIT LOGS
     CREATE TABLE IF NOT EXISTS audit_logs (
       id TEXT PRIMARY KEY,
       actor_id TEXT REFERENCES users(id) ON DELETE SET NULL,
@@ -137,7 +221,7 @@ export function runMigrations(db?: DatabaseSync): void {
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
-    -- 9. PLATFORM SETTINGS
+    -- 14. PLATFORM SETTINGS
     CREATE TABLE IF NOT EXISTS platform_settings (
       key TEXT PRIMARY KEY,
       value TEXT NOT NULL,
@@ -153,7 +237,19 @@ export function runMigrations(db?: DatabaseSync): void {
     CREATE INDEX IF NOT EXISTS idx_registrations_event ON event_registrations(event_id);
     CREATE INDEX IF NOT EXISTS idx_registrations_usn ON event_registrations(usn);
     CREATE INDEX IF NOT EXISTS idx_audit_created ON audit_logs(created_at);
+    CREATE INDEX IF NOT EXISTS idx_certificates_ref ON certificates(certificate_ref);
+    CREATE INDEX IF NOT EXISTS idx_certificates_user ON certificates(user_id);
+    CREATE INDEX IF NOT EXISTS idx_user_badges_user ON user_badges(user_id);
   `);
+
+  // Dynamically add columns for tables that already existed
+  addColumnIfNotExists(targetDb, 'events', 'proposed_by', 'TEXT REFERENCES users(id)');
+  addColumnIfNotExists(targetDb, 'events', 'approval_status', "TEXT NOT NULL DEFAULT 'approved'");
+  addColumnIfNotExists(targetDb, 'events', 'rejection_reason', 'TEXT');
+
+  addColumnIfNotExists(targetDb, 'event_registrations', 'attended', 'INTEGER NOT NULL DEFAULT 0');
+  addColumnIfNotExists(targetDb, 'event_registrations', 'attended_at', 'TEXT');
+  addColumnIfNotExists(targetDb, 'event_registrations', 'verified_by', 'TEXT REFERENCES users(id)');
 
   console.log('✓ Database schema migrations applied successfully.');
 }

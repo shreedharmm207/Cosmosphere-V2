@@ -3,7 +3,7 @@ import { api } from '../services/api';
 import { EventRegistration } from '../types';
 import { useAuth } from '../context/AuthContext';
 import { Link } from 'react-router-dom';
-import { Calendar, CheckCircle2, XCircle, Copy, Check, MapPin, Clock, ArrowRight } from 'lucide-react';
+import { Calendar, Copy, Check, MapPin, Clock, ArrowRight } from 'lucide-react';
 
 export const MyRegistrationsPage: React.FC = () => {
   const { user } = useAuth();
@@ -34,7 +34,7 @@ export const MyRegistrationsPage: React.FC = () => {
   };
 
   const handleCancel = async (id: string) => {
-    if (!window.confirm('Are you sure you want to cancel your seat registration? This will free your seat for another student.')) {
+    if (!window.confirm('Are you sure you want to cancel your seat registration? This will release your pass back to the departmental pool.')) {
       return;
     }
     setCancellingId(id);
@@ -50,112 +50,124 @@ export const MyRegistrationsPage: React.FC = () => {
 
   if (!user) {
     return (
-      <div className="max-w-md mx-auto py-20 px-4 text-center space-y-4">
-        <h2 className="text-xl font-bold text-white">Sign In Required</h2>
-        <p className="text-xs text-slate-400">Please sign in to view your registered department events.</p>
+      <div className="max-w-md mx-auto py-24 px-4 text-center space-y-4">
+        <h2 className="font-serif text-3xl font-bold text-charcoal dark:text-cream">
+          Authentication Required
+        </h2>
+        <p className="text-xs font-mono text-charcoal-muted dark:text-cream-muted">
+          Please sign in to view your departmental admission passes.
+        </p>
       </div>
     );
   }
 
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-8">
-      <div>
-        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-950/70 border border-blue-500/20 text-xs font-semibold text-blue-400">
-          <Calendar className="w-3.5 h-3.5" />
-          <span>Student Portal</span>
+    <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-24 space-y-12">
+      {/* Editorial Header */}
+      <div className="border-b editorial-rule pb-8 space-y-3">
+        <div className="flex items-center gap-3">
+          <span className="text-[10px] uppercase tracking-editorial font-mono font-bold text-olive dark:text-sage">
+            Departmental Admission Ledger
+          </span>
+          <span className="h-px w-12 bg-charcoal/20 dark:bg-cream/20"></span>
+          <span className="text-[10px] uppercase tracking-widest font-mono text-charcoal-subtle dark:text-cream-subtle">
+            Student Docket
+          </span>
         </div>
-        <h1 className="text-3xl font-extrabold text-white font-display mt-2">
-          My Event Registrations
+
+        <h1 className="font-serif text-4xl sm:text-6xl font-black text-charcoal dark:text-cream tracking-tight">
+          My Assembly Passes
         </h1>
-        <p className="text-xs text-slate-400">
-          Official enrollment records for <span className="text-white font-semibold">{user.full_name}</span> ({user.usn || user.email})
+        <p className="text-xs font-mono text-charcoal-muted dark:text-cream-muted">
+          Enrolled scholar: <span className="text-charcoal dark:text-cream font-bold">{user.full_name}</span> ({user.usn || user.email})
         </p>
       </div>
 
       {loading ? (
-        <div className="text-center py-20 text-slate-400 text-sm">
-          Loading your registrations...
+        <div className="text-center py-24 text-charcoal-subtle dark:text-cream-subtle font-mono text-sm">
+          Retrieving admission docket...
         </div>
       ) : registrations.length === 0 ? (
-        <div className="cosmic-card p-12 text-center rounded-2xl max-w-md mx-auto space-y-3">
-          <Calendar className="w-12 h-12 text-slate-600 mx-auto" />
-          <h3 className="text-base font-bold text-white">No Active Registrations</h3>
-          <p className="text-xs text-slate-400">
-            You have not registered for any upcoming COSMOS events yet.
+        <div className="border border-dashed editorial-rule p-12 text-center max-w-lg mx-auto space-y-4">
+          <Calendar className="w-8 h-8 text-olive dark:text-sage mx-auto" />
+          <h3 className="font-serif text-xl font-bold text-charcoal dark:text-cream">
+            No Active Registrations
+          </h3>
+          <p className="text-xs text-charcoal-muted dark:text-cream-muted font-sans max-w-sm mx-auto">
+            You do not currently hold confirmed admission passes for upcoming COSMOS symposiums or hackathons.
           </p>
-          <Link
-            to="/events"
-            className="inline-flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-semibold transition mt-2"
-          >
-            <span>Browse Upcoming Events</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </Link>
+          <div className="pt-2">
+            <Link
+              to="/events"
+              className="btn-editorial-solid"
+            >
+              <span>Browse Open Assemblies</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
         </div>
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-6">
           {registrations.map((reg) => (
             <div
               key={reg.id}
-              className="cosmic-card p-6 rounded-2xl flex flex-col md:flex-row items-start md:items-center justify-between gap-6 border border-slate-800"
+              className="bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 dark:border-cream/15 p-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-8 group"
             >
-              <div className="space-y-2 flex-1">
-                <div className="flex items-center gap-3">
-                  <span className={`px-2.5 py-0.5 rounded text-[10px] font-bold uppercase ${
+              <div className="space-y-3 flex-1">
+                <div className="flex flex-wrap items-center gap-4 text-xs font-mono">
+                  <span className={`px-2 py-0.5 text-[9px] font-bold uppercase tracking-widest ${
                     reg.status === 'confirmed'
-                      ? 'bg-emerald-950/80 text-emerald-400 border border-emerald-800'
-                      : 'bg-red-950/80 text-red-400 border border-red-800'
+                      ? 'bg-canvas dark:bg-obsidian text-olive dark:text-sage border border-olive/30 dark:border-sage/30'
+                      : 'bg-canvas dark:bg-obsidian text-red-600 dark:text-red-400 border border-red-500/30'
                   }`}>
                     {reg.status}
                   </span>
-                  <div className="flex items-center gap-1.5 text-xs text-blue-400 font-mono">
-                    <span className="text-slate-500">Ref:</span>
+                  <div className="flex items-center gap-1.5 text-charcoal dark:text-cream">
+                    <span className="text-charcoal-subtle dark:text-cream-subtle">Pass ID:</span>
                     <span className="font-bold">{reg.registration_ref}</span>
                     <button
                       onClick={() => handleCopy(reg.registration_ref)}
-                      className="p-1 hover:bg-slate-800 rounded transition"
+                      className="p-1 hover:bg-charcoal/10 dark:hover:bg-cream/10 transition"
                       title="Copy code"
                     >
                       {copiedId === reg.registration_ref ? (
-                        <Check className="w-3 h-3 text-emerald-400" />
+                        <Check className="w-3.5 h-3.5 text-olive dark:text-sage" />
                       ) : (
-                        <Copy className="w-3 h-3 text-slate-400" />
+                        <Copy className="w-3.5 h-3.5 text-charcoal-subtle dark:text-cream-subtle" />
                       )}
                     </button>
                   </div>
                 </div>
 
-                <h3 className="text-base font-bold text-white font-display">
-                  {reg.event_title || 'COSMOS Event'}
+                <h3 className="font-serif text-2xl font-bold text-charcoal dark:text-cream">
+                  {reg.event_title || 'COSMOS Symposium Event'}
                 </h3>
 
-                <div className="flex flex-wrap items-center gap-4 text-xs text-slate-400">
-                  {reg.venue && (
-                    <div className="flex items-center gap-1">
-                      <MapPin className="w-3 h-3 text-red-400" />
-                      <span>{reg.venue}</span>
-                    </div>
-                  )}
+                <div className="flex flex-wrap items-center gap-6 text-xs font-mono text-charcoal-subtle dark:text-cream-subtle pt-1">
                   {reg.start_time && (
-                    <div className="flex items-center gap-1">
-                      <Clock className="w-3 h-3 text-blue-400" />
+                    <div className="flex items-center gap-1.5">
+                      <Clock className="w-3.5 h-3.5" />
                       <span>{new Date(reg.start_time).toLocaleString()}</span>
                     </div>
                   )}
-                  <span className="text-slate-500 font-mono">
-                    Enrolled on {new Date(reg.created_at).toLocaleDateString()}
-                  </span>
+                  {reg.venue && (
+                    <div className="flex items-center gap-1.5">
+                      <MapPin className="w-3.5 h-3.5" />
+                      <span>{reg.venue}</span>
+                    </div>
+                  )}
                 </div>
               </div>
 
-              {/* Action */}
-              <div>
+              {/* Action column */}
+              <div className="flex items-center gap-4 w-full md:w-auto justify-end border-t md:border-t-0 editorial-rule pt-4 md:pt-0">
                 {reg.status === 'confirmed' && (
                   <button
                     onClick={() => handleCancel(reg.id)}
                     disabled={cancellingId === reg.id}
-                    className="px-3.5 py-1.5 bg-red-950/60 hover:bg-red-900 border border-red-800 text-red-300 rounded-xl text-xs font-semibold transition"
+                    className="text-xs font-mono uppercase tracking-wider text-red-600 dark:text-red-400 hover:underline disabled:opacity-50"
                   >
-                    {cancellingId === reg.id ? 'Cancelling...' : 'Cancel Registration'}
+                    {cancellingId === reg.id ? 'Releasing...' : 'Relinquish Pass'}
                   </button>
                 )}
               </div>

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Modal } from './Modal';
-import { Download, ChevronLeft, ChevronRight, ZoomIn, ZoomOut, BookOpen, ExternalLink, CheckCircle } from 'lucide-react';
+import { Download, ChevronLeft, ChevronRight, ExternalLink, CheckCircle } from 'lucide-react';
 import { MagazineIssue } from '../../types';
 import { api } from '../../services/api';
 
@@ -13,7 +13,6 @@ interface PDFViewerModalProps {
 export const PDFViewerModal: React.FC<PDFViewerModalProps> = ({ issue, isOpen, onClose }) => {
   const [viewMode, setViewMode] = useState<'real_pdf' | 'editorial'>('real_pdf');
   const [page, setPage] = useState<number>(1);
-  const [zoom, setZoom] = useState<number>(100);
   const [downloading, setDownloading] = useState<boolean>(false);
   const [downloadSuccess, setDownloadSuccess] = useState<boolean>(false);
 
@@ -28,7 +27,6 @@ export const PDFViewerModal: React.FC<PDFViewerModalProps> = ({ issue, isOpen, o
       setDownloadSuccess(true);
       setTimeout(() => setDownloadSuccess(false), 3000);
 
-      // Trigger download using server-authorized download URL
       const link = document.createElement('a');
       link.href = res.downloadUrl || `/api/v1/issues/${issue.id}/file`;
       link.download = `COSMOBIT-Vol${issue.volume}-Iss${issue.issue_number}.pdf`;
@@ -48,27 +46,31 @@ export const PDFViewerModal: React.FC<PDFViewerModalProps> = ({ issue, isOpen, o
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title={`COSMOBIT Vol. ${issue.volume} Issue ${issue.issue_number} — Interactive Reader`}
+      title={`COSMOBIT Vol. ${issue.volume} Issue ${issue.issue_number} — Archival Reader`}
       maxWidth="max-w-5xl"
     >
       {/* Reader Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-4 p-3 bg-slate-950/80 border border-slate-800 rounded-xl">
+      <div className="flex flex-wrap items-center justify-between gap-4 p-3 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 dark:border-cream/15">
         <div className="flex items-center gap-2">
           <button
             onClick={() => setViewMode('real_pdf')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
-              viewMode === 'real_pdf' ? 'bg-blue-600 text-white' : 'bg-slate-800 text-slate-300 hover:text-white'
+            className={`px-3 py-1.5 text-xs font-mono uppercase tracking-wider transition ${
+              viewMode === 'real_pdf'
+                ? 'bg-olive text-canvas dark:bg-sage dark:text-obsidian font-bold'
+                : 'bg-canvas dark:bg-obsidian text-charcoal dark:text-cream border border-charcoal/15 dark:border-cream/15'
             }`}
           >
-            Actual PDF Document
+            PDF Document
           </button>
           <button
             onClick={() => setViewMode('editorial')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
-              viewMode === 'editorial' ? 'bg-blue-600 text-white' : 'bg-slate-800 text-slate-300 hover:text-white'
+            className={`px-3 py-1.5 text-xs font-mono uppercase tracking-wider transition ${
+              viewMode === 'editorial'
+                ? 'bg-olive text-canvas dark:bg-sage dark:text-obsidian font-bold'
+                : 'bg-canvas dark:bg-obsidian text-charcoal dark:text-cream border border-charcoal/15 dark:border-cream/15'
             }`}
           >
-            Editorial Canvas
+            Editorial Folio
           </button>
         </div>
 
@@ -77,18 +79,18 @@ export const PDFViewerModal: React.FC<PDFViewerModalProps> = ({ issue, isOpen, o
             <button
               onClick={() => setPage((p) => Math.max(1, p - 1))}
               disabled={page <= 1}
-              className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200"
+              className="p-1.5 bg-canvas dark:bg-obsidian border border-charcoal/15 dark:border-cream/15 disabled:opacity-40 text-charcoal dark:text-cream"
               title="Previous Page"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
-            <span className="text-sm font-medium text-slate-300 px-2">
-              Page <span className="text-blue-400 font-bold">{page}</span> of {totalPages}
+            <span className="text-xs font-mono text-charcoal dark:text-cream px-2">
+              Folio <span className="text-olive dark:text-sage font-bold">{page}</span> / {totalPages}
             </span>
             <button
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
               disabled={page >= totalPages}
-              className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200"
+              className="p-1.5 bg-canvas dark:bg-obsidian border border-charcoal/15 dark:border-cream/15 disabled:opacity-40 text-charcoal dark:text-cream"
               title="Next Page"
             >
               <ChevronRight className="w-4 h-4" />
@@ -96,15 +98,15 @@ export const PDFViewerModal: React.FC<PDFViewerModalProps> = ({ issue, isOpen, o
           </div>
         )}
 
-        <div className="flex items-center gap-3">
+        <div>
           <button
             onClick={handleDownload}
             disabled={downloading}
-            className="flex items-center gap-2 px-4 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-sm font-medium transition shadow-lg shadow-blue-600/20"
+            className="btn-editorial-solid"
           >
             {downloadSuccess ? (
               <>
-                <CheckCircle className="w-4 h-4 text-emerald-300" />
+                <CheckCircle className="w-4 h-4" />
                 <span>Downloaded!</span>
               </>
             ) : (
@@ -119,103 +121,100 @@ export const PDFViewerModal: React.FC<PDFViewerModalProps> = ({ issue, isOpen, o
 
       {viewMode === 'real_pdf' ? (
         /* Real PDF Viewer */
-        <div className="bg-slate-950 rounded-xl border border-slate-800 overflow-hidden">
+        <div className="bg-canvas dark:bg-obsidian border border-charcoal/15 dark:border-cream/15 overflow-hidden">
           <iframe
             src={`/api/v1/issues/${issue.id}/file`}
             title={issue.title}
-            className="w-full h-[600px] border-0 rounded-xl bg-white"
+            className="w-full h-[600px] border-0 bg-white"
           />
         </div>
       ) : (
         /* Interactive In-App Document Canvas Preview */
-        <div className="relative bg-slate-950 rounded-xl border border-slate-800 p-8 flex flex-col items-center justify-center min-h-[500px] overflow-hidden">
-        <div
-          style={{ transform: `scale(${zoom / 100})`, transformOrigin: 'top center' }}
-          className="transition-transform duration-150 w-full max-w-2xl bg-white text-slate-900 rounded-lg shadow-2xl p-10 min-h-[640px] flex flex-col justify-between"
-        >
-          {page === 1 ? (
-            /* Cover Page Simulation */
-            <div className="flex flex-col h-full items-center text-center justify-between border-4 border-slate-900 p-6">
-              <div className="w-full border-b-2 border-slate-900 pb-4">
-                <span className="text-xs font-black uppercase tracking-widest text-slate-600">
-                  Jawaharlal Nehru New College of Engineering — Department of CSE
-                </span>
-                <h1 className="text-4xl font-extrabold tracking-tight text-blue-900 mt-2 font-display">
-                  COSMOBIT
-                </h1>
-                <p className="text-xs text-slate-500 font-mono mt-1">
-                  Volume {issue.volume} • Issue {issue.issue_number} • Academic Year {issue.academic_year}
-                </p>
-              </div>
-
-              <div className="my-8 w-full max-h-64 overflow-hidden rounded border border-slate-300 shadow">
-                <img
-                  src={issue.cover_image_url}
-                  alt={issue.title}
-                  className="w-full h-56 object-cover"
-                />
-              </div>
-
-              <div className="w-full">
-                <h2 className="text-xl font-bold text-slate-900 leading-snug">
-                  {issue.title}
-                </h2>
-                {issue.theme && (
-                  <p className="text-xs text-slate-600 italic mt-2 border-t pt-2 border-slate-200">
-                    Theme: {issue.theme}
+        <div className="relative bg-canvas dark:bg-obsidian border border-charcoal/15 dark:border-cream/15 p-8 flex flex-col items-center justify-center min-h-[500px]">
+          <div className="w-full max-w-2xl bg-canvas-surface dark:bg-obsidian-surface text-charcoal dark:text-cream border border-charcoal/20 dark:border-cream/20 p-10 min-h-[640px] flex flex-col justify-between">
+            {page === 1 ? (
+              /* Cover Page Simulation */
+              <div className="flex flex-col h-full items-center text-center justify-between border-2 border-charcoal dark:border-cream p-6">
+                <div className="w-full border-b border-charcoal dark:border-cream pb-4">
+                  <span className="text-[10px] font-mono font-bold uppercase tracking-widest text-olive dark:text-sage">
+                    Jawaharlal Nehru National College of Engineering — Department of CSE
+                  </span>
+                  <h1 className="font-serif text-4xl sm:text-5xl font-black tracking-tight text-charcoal dark:text-cream mt-3">
+                    COSMOBIT
+                  </h1>
+                  <p className="text-xs font-mono text-charcoal-subtle dark:text-cream-subtle mt-1">
+                    Volume {issue.volume} • Issue {issue.issue_number} • Academic Year {issue.academic_year}
                   </p>
-                )}
-              </div>
-
-              <div className="w-full border-t border-slate-300 pt-3 flex justify-between text-[11px] text-slate-500">
-                <span>Editorial Board • COSMOBIT</span>
-                <span>CSE Student Forum COSMOS</span>
-              </div>
-            </div>
-          ) : (
-            /* Inside Page Content Simulation */
-            <div className="flex flex-col h-full justify-between">
-              <div className="flex justify-between border-b pb-2 text-xs font-mono text-slate-400">
-                <span>COSMOBIT — Vol {issue.volume} Iss {issue.issue_number}</span>
-                <span>Page {page}</span>
-              </div>
-
-              <div className="my-6 space-y-4 text-xs leading-relaxed text-slate-700">
-                <h3 className="text-base font-bold text-slate-900">
-                  {page === 2 ? 'Editorial Note' : `Section Dispatch: Chapter ${page - 2}`}
-                </h3>
-                <p>
-                  {page === 2 && issue.editorial_note
-                    ? issue.editorial_note
-                    : 'This digital edition brings together student research papers, department symposium archives, algorithmic deep dives, and faculty commentaries published under the auspices of the Computer Science and Engineering Department.'}
-                </p>
-                <div className="p-4 bg-slate-50 border-l-4 border-blue-600 rounded text-slate-800 font-medium">
-                  "One Department. Countless Stories. A Connected Community."
                 </div>
-                <p>
-                  Articles in this issue feature peer-reviewed student contributions on agentic workflows, quantum error mitigation, micro-robotics, distributed stream architectures, and alumni profiles.
-                </p>
-              </div>
 
-              <div className="border-t pt-2 flex justify-between text-[11px] text-slate-400">
-                <span>JNNCE Computer Science & Engineering</span>
-                <span>COSMOSPHERE Digital Repository</span>
+                <div className="my-6 w-full max-h-64 overflow-hidden border border-charcoal/20 dark:border-cream/20">
+                  <img
+                    src={issue.cover_image_url}
+                    alt={issue.title}
+                    className="w-full h-56 object-cover grayscale-[10%]"
+                  />
+                </div>
+
+                <div className="w-full">
+                  <h2 className="font-serif text-xl sm:text-2xl font-bold text-charcoal dark:text-cream leading-snug">
+                    {issue.title}
+                  </h2>
+                  {issue.theme && (
+                    <p className="font-serif italic text-xs text-olive dark:text-sage mt-2 border-t editorial-rule pt-2">
+                      Theme: “{issue.theme}”
+                    </p>
+                  )}
+                </div>
+
+                <div className="w-full border-t editorial-rule pt-3 flex justify-between text-[10px] font-mono text-charcoal-subtle dark:text-cream-subtle">
+                  <span>Editorial Directorate • COSMOBIT</span>
+                  <span>COSMOS Assembly</span>
+                </div>
               </div>
-            </div>
-          )}
+            ) : (
+              /* Inside Page Content Simulation */
+              <div className="flex flex-col h-full justify-between">
+                <div className="flex justify-between border-b editorial-rule pb-2 text-[10px] font-mono text-charcoal-subtle dark:text-cream-subtle">
+                  <span>COSMOBIT — Vol. {issue.volume} Issue {issue.issue_number}</span>
+                  <span>Folio {page}</span>
+                </div>
+
+                <div className="my-6 space-y-4 text-xs leading-relaxed text-charcoal-muted dark:text-cream-muted font-sans">
+                  <h3 className="font-serif text-xl font-bold text-charcoal dark:text-cream">
+                    {page === 2 ? 'Editorial Preface' : `Section Dispatch: Chapter ${page - 2}`}
+                  </h3>
+                  <p>
+                    {page === 2 && issue.editorial_note
+                      ? issue.editorial_note
+                      : 'This digital edition chronicles student research manuscripts, departmental symposium proceedings, algorithmic inquiries, and faculty retrospectives published under the auspices of the Computer Science and Engineering Department.'}
+                  </p>
+                  <blockquote className="p-4 bg-canvas-subtle dark:bg-obsidian-subtle border-l-2 border-olive dark:border-sage text-charcoal dark:text-cream font-serif italic text-sm">
+                    “One Department. Countless Stories. An Intellectual Commons.”
+                  </blockquote>
+                  <p>
+                    Contributions in this folio represent peer-reviewed work on distributed consensus, neuro-symbolic reasoning, compiler optimizations, and collegiate development projects.
+                  </p>
+                </div>
+
+                <div className="border-t editorial-rule pt-2 flex justify-between text-[10px] font-mono text-charcoal-subtle dark:text-cream-subtle">
+                  <span>JNNCE Computer Science & Engineering</span>
+                  <span>COSMOSPHERE Archival System</span>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
-      </div>
       )}
 
-      <div className="flex items-center justify-between text-xs text-slate-400 pt-2 border-t border-slate-800">
+      <div className="flex items-center justify-between text-[11px] font-mono text-charcoal-subtle dark:text-cream-subtle pt-2 border-t editorial-rule">
         <span>Verified institutional publication • Download count: {issue.download_count}</span>
         <a
           href={issue.pdf_url}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-blue-400 hover:underline flex items-center gap-1"
+          className="link-editorial text-xs"
         >
-          <span>Open raw PDF file</span>
+          <span>Open raw PDF stream</span>
           <ExternalLink className="w-3 h-3" />
         </a>
       </div>

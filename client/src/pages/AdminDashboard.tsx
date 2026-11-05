@@ -9,26 +9,24 @@ import {
   EventRegistration,
   User,
   AuditLog,
+  ParticipationReport,
 } from '../types';
 import {
   Shield,
-  BookOpen,
-  FileText,
-  Calendar,
-  Users,
-  Settings,
-  History,
   Plus,
-  CheckCircle,
-  XCircle,
   Download,
   AlertCircle,
-  ExternalLink,
+  FileSpreadsheet,
+  Award,
+  CheckCircle2,
+  Filter,
+  BarChart3,
+  Users,
 } from 'lucide-react';
 
 export const AdminDashboard: React.FC = () => {
   const { user, canAccessAdmin, hasRole } = useAuth();
-  const [activeTab, setActiveTab] = useState<'overview' | 'issues' | 'articles' | 'events' | 'roles' | 'audit' | 'settings'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'reports' | 'issues' | 'articles' | 'events' | 'roles' | 'audit'>('overview');
 
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [issues, setIssues] = useState<MagazineIssue[]>([]);
@@ -37,6 +35,13 @@ export const AdminDashboard: React.FC = () => {
   const [usersList, setUsersList] = useState<User[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+
+  // Co-Curricular Reports State
+  const [reportData, setReportData] = useState<ParticipationReport | null>(null);
+  const [reportYear, setReportYear] = useState<string>('all');
+  const [reportSemester, setReportSemester] = useState<string>('all');
+  const [reportSection, setReportSection] = useState<string>('all');
+  const [reportLoading, setReportLoading] = useState<boolean>(false);
 
   // Attendees sub-view state
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
@@ -72,7 +77,7 @@ export const AdminDashboard: React.FC = () => {
       const [sRes, iRes, aRes, eRes] = await Promise.all([
         api.getAdminStats().catch(() => ({ stats: null })),
         api.getIssues(),
-        api.getArticles({ status: 'draft' }), // get drafts too
+        api.getArticles({ status: 'draft' }),
         api.getEvents(),
       ]);
 
@@ -96,11 +101,32 @@ export const AdminDashboard: React.FC = () => {
     }
   };
 
+  const loadParticipationReport = async () => {
+    setReportLoading(true);
+    try {
+      const res = await api.getParticipationReport({
+        academic_year: reportYear !== 'all' ? reportYear : undefined,
+        semester: reportSemester !== 'all' ? Number(reportSemester) : undefined,
+        section: reportSection !== 'all' ? reportSection : undefined,
+      });
+      setReportData(res);
+    } catch (err) {
+      console.error('Failed to load participation report:', err);
+    } finally {
+      setReportLoading(false);
+    }
+  };
+
   useEffect(() => {
     loadAll();
   }, [activeTab]);
 
-  // Handle Event Attendees Inspection
+  useEffect(() => {
+    if (activeTab === 'reports') {
+      loadParticipationReport();
+    }
+  }, [activeTab, reportYear, reportSemester, reportSection]);
+
   const inspectAttendees = async (eventId: string) => {
     setSelectedEventId(eventId);
     try {
@@ -111,7 +137,6 @@ export const AdminDashboard: React.FC = () => {
     }
   };
 
-  // Create Issue
   const handleCreateIssue = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
@@ -132,7 +157,6 @@ export const AdminDashboard: React.FC = () => {
     }
   };
 
-  // Toggle Issue Status
   const handleToggleIssueStatus = async (id: string, currentStatus: string) => {
     const nextStatus = currentStatus === 'published' ? 'draft' : 'published';
     try {
@@ -143,7 +167,6 @@ export const AdminDashboard: React.FC = () => {
     }
   };
 
-  // Change Article Status
   const handleArticleStatus = async (id: string, status: string) => {
     try {
       await api.updateArticleStatus(id, status);
@@ -153,7 +176,6 @@ export const AdminDashboard: React.FC = () => {
     }
   };
 
-  // Create Event
   const handleCreateEvent = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
@@ -177,7 +199,6 @@ export const AdminDashboard: React.FC = () => {
     }
   };
 
-  // Assign Role
   const handleRoleToggle = async (targetUser: User, roleToToggle: string) => {
     const hasThisRole = targetUser.roles.includes(roleToToggle);
     let nextRoles: string[];
@@ -199,10 +220,10 @@ export const AdminDashboard: React.FC = () => {
 
   if (!canAccessAdmin) {
     return (
-      <div className="max-w-md mx-auto py-20 px-4 text-center space-y-4">
-        <Shield className="w-12 h-12 text-red-500 mx-auto" />
-        <h2 className="text-xl font-bold text-white">Access Restricted</h2>
-        <p className="text-xs text-slate-400">
+      <div className="max-w-md mx-auto py-24 px-4 text-center space-y-4">
+        <Shield className="w-12 h-12 text-olive dark:text-sage mx-auto" />
+        <h2 className="font-serif text-3xl font-bold text-charcoal dark:text-cream">Access Restricted</h2>
+        <p className="text-xs font-mono text-charcoal-muted dark:text-cream-muted">
           This portal requires institutional authorization (Administrator, Coordinator, or Editor).
         </p>
       </div>
@@ -210,52 +231,70 @@ export const AdminDashboard: React.FC = () => {
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-24 space-y-12">
       {/* Top Banner */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-slate-800 pb-6">
+      <div className="flex flex-col sm:flex-row items-start sm:items-end justify-between gap-6 border-b editorial-rule pb-8">
         <div>
-          <div className="flex items-center gap-2 text-xs font-mono text-amber-400 font-semibold uppercase tracking-wider">
-            <Shield className="w-4 h-4" />
-            <span>Institutional Administration & Governance</span>
+          <div className="flex items-center gap-2 text-[10px] font-mono text-olive dark:text-sage font-bold uppercase tracking-editorial">
+            <Shield className="w-3.5 h-3.5" />
+            <span>Institutional Governance & Control</span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-white font-display mt-1">
-            Department Operations Console
+          <h1 className="font-serif text-4xl sm:text-5xl font-black text-charcoal dark:text-cream tracking-tight mt-1">
+            Department Operations Directorate
           </h1>
-          <p className="text-xs text-slate-400">
-            Logged in as <span className="text-white font-semibold">{user?.full_name}</span> ({user?.roles.join(', ')})
+          <p className="text-xs font-mono text-charcoal-subtle dark:text-cream-subtle mt-1">
+            Authorized session: <span className="font-bold text-charcoal dark:text-cream">{user?.full_name}</span> ({user?.roles.join(', ')})
           </p>
         </div>
 
-        {/* Tab Selector */}
-        <div className="flex flex-wrap items-center gap-1.5 bg-slate-900 p-1.5 rounded-xl border border-slate-800 text-xs">
+        {/* Tab Selector - Clean architectural tabs */}
+        <div className="flex flex-wrap items-center gap-1.5 border border-charcoal/15 dark:border-cream/15 p-1 bg-canvas-subtle dark:bg-obsidian-subtle">
           <button
             onClick={() => { setActiveTab('overview'); setSelectedEventId(null); }}
-            className={`px-3 py-1.5 rounded-lg font-semibold transition ${
-              activeTab === 'overview' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-white'
+            className={`px-3 py-1.5 text-xs font-mono uppercase tracking-wider transition ${
+              activeTab === 'overview'
+                ? 'bg-olive text-canvas dark:bg-sage dark:text-obsidian font-bold'
+                : 'text-charcoal-subtle dark:text-cream-subtle hover:text-charcoal dark:hover:text-cream'
             }`}
           >
             Overview
           </button>
           <button
+            onClick={() => { setActiveTab('reports'); setSelectedEventId(null); }}
+            className={`px-3 py-1.5 text-xs font-mono uppercase tracking-wider transition ${
+              activeTab === 'reports'
+                ? 'bg-olive text-canvas dark:bg-sage dark:text-obsidian font-bold'
+                : 'text-charcoal-subtle dark:text-cream-subtle hover:text-charcoal dark:hover:text-cream'
+            }`}
+          >
+            Co-Curricular Reports
+          </button>
+          <button
             onClick={() => { setActiveTab('issues'); setSelectedEventId(null); }}
-            className={`px-3 py-1.5 rounded-lg font-semibold transition ${
-              activeTab === 'issues' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-white'
+            className={`px-3 py-1.5 text-xs font-mono uppercase tracking-wider transition ${
+              activeTab === 'issues'
+                ? 'bg-olive text-canvas dark:bg-sage dark:text-obsidian font-bold'
+                : 'text-charcoal-subtle dark:text-cream-subtle hover:text-charcoal dark:hover:text-cream'
             }`}
           >
             Issues ({issues.length})
           </button>
           <button
             onClick={() => { setActiveTab('articles'); setSelectedEventId(null); }}
-            className={`px-3 py-1.5 rounded-lg font-semibold transition ${
-              activeTab === 'articles' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-white'
+            className={`px-3 py-1.5 text-xs font-mono uppercase tracking-wider transition ${
+              activeTab === 'articles'
+                ? 'bg-olive text-canvas dark:bg-sage dark:text-obsidian font-bold'
+                : 'text-charcoal-subtle dark:text-cream-subtle hover:text-charcoal dark:hover:text-cream'
             }`}
           >
             Articles
           </button>
           <button
             onClick={() => { setActiveTab('events'); setSelectedEventId(null); }}
-            className={`px-3 py-1.5 rounded-lg font-semibold transition ${
-              activeTab === 'events' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-white'
+            className={`px-3 py-1.5 text-xs font-mono uppercase tracking-wider transition ${
+              activeTab === 'events'
+                ? 'bg-olive text-canvas dark:bg-sage dark:text-obsidian font-bold'
+                : 'text-charcoal-subtle dark:text-cream-subtle hover:text-charcoal dark:hover:text-cream'
             }`}
           >
             Events & Attendees
@@ -264,16 +303,20 @@ export const AdminDashboard: React.FC = () => {
             <>
               <button
                 onClick={() => { setActiveTab('roles'); setSelectedEventId(null); }}
-                className={`px-3 py-1.5 rounded-lg font-semibold transition ${
-                  activeTab === 'roles' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-white'
+                className={`px-3 py-1.5 text-xs font-mono uppercase tracking-wider transition ${
+                  activeTab === 'roles'
+                    ? 'bg-olive text-canvas dark:bg-sage dark:text-obsidian font-bold'
+                    : 'text-charcoal-subtle dark:text-cream-subtle hover:text-charcoal dark:hover:text-cream'
                 }`}
               >
                 Roles & Users
               </button>
               <button
                 onClick={() => { setActiveTab('audit'); setSelectedEventId(null); }}
-                className={`px-3 py-1.5 rounded-lg font-semibold transition ${
-                  activeTab === 'audit' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-white'
+                className={`px-3 py-1.5 text-xs font-mono uppercase tracking-wider transition ${
+                  activeTab === 'audit'
+                    ? 'bg-olive text-canvas dark:bg-sage dark:text-obsidian font-bold'
+                    : 'text-charcoal-subtle dark:text-cream-subtle hover:text-charcoal dark:hover:text-cream'
                 }`}
               >
                 Audit Trail
@@ -283,49 +326,335 @@ export const AdminDashboard: React.FC = () => {
         </div>
       </div>
 
+      {/* TAB: CO-CURRICULAR PARTICIPATION & ACHIEVEMENTS REPORT (ADMIN / HOD) */}
+      {activeTab === 'reports' && (
+        <div className="space-y-10 animate-fadeIn">
+          {/* Section Header & Export Toolbar */}
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 border-b editorial-rule pb-6">
+            <div>
+              <div className="flex items-center gap-2 text-[10px] font-mono text-olive dark:text-sage font-bold uppercase tracking-editorial">
+                <BarChart3 className="w-3.5 h-3.5" />
+                <span>Executive Activity Audit</span>
+              </div>
+              <h2 className="font-serif text-3xl font-black text-charcoal dark:text-cream tracking-tight mt-1">
+                Co-Curricular Activities & Achievements Reporting
+              </h2>
+              <p className="text-xs font-mono text-charcoal-subtle dark:text-cream-subtle mt-1 max-w-2xl">
+                Official accreditation and NAAC/NBA documentation portal. Audit student participation, attendance verification, and achievements year-wise, semester-wise, and section-wise.
+              </p>
+            </div>
+
+            {/* CSV Download Button */}
+            <a
+              href={api.getParticipationReportExportUrl({
+                academic_year: reportYear !== 'all' ? reportYear : undefined,
+                semester: reportSemester !== 'all' ? Number(reportSemester) : undefined,
+                section: reportSection !== 'all' ? reportSection : undefined,
+              })}
+              className="btn-editorial-solid text-xs py-2 px-5 flex items-center gap-2 shrink-0 self-start md:self-auto"
+              download
+            >
+              <FileSpreadsheet className="w-4 h-4" />
+              <span>Export Roster (CSV)</span>
+            </a>
+          </div>
+
+          {/* Filtering Controls */}
+          <div className="p-4 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 dark:border-cream/15 flex flex-wrap items-center gap-4 text-xs font-mono">
+            <div className="flex items-center gap-2 text-charcoal-subtle dark:text-cream-subtle font-bold uppercase text-[10px]">
+              <Filter className="w-3.5 h-3.5" />
+              <span>Filter Scope:</span>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] text-charcoal-subtle dark:text-cream-subtle">Year:</span>
+              <select
+                value={reportYear}
+                onChange={(e) => setReportYear(e.target.value)}
+                className="input-editorial text-xs py-1 px-2.5"
+              >
+                <option value="all">All Academic Years</option>
+                <option value="2025-2026">2025-2026</option>
+                <option value="2024-2025">2024-2025</option>
+              </select>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] text-charcoal-subtle dark:text-cream-subtle">Semester:</span>
+              <select
+                value={reportSemester}
+                onChange={(e) => setReportSemester(e.target.value)}
+                className="input-editorial text-xs py-1 px-2.5"
+              >
+                <option value="all">All Semesters</option>
+                {[1, 2, 3, 4, 5, 6, 7, 8].map((sem) => (
+                  <option key={sem} value={sem}>Semester {sem}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] text-charcoal-subtle dark:text-cream-subtle">Section:</span>
+              <select
+                value={reportSection}
+                onChange={(e) => setReportSection(e.target.value)}
+                className="input-editorial text-xs py-1 px-2.5"
+              >
+                <option value="all">All Sections</option>
+                <option value="A">Section A</option>
+                <option value="B">Section B</option>
+                <option value="C">Section C</option>
+              </select>
+            </div>
+
+            {(reportYear !== 'all' || reportSemester !== 'all' || reportSection !== 'all') && (
+              <button
+                onClick={() => {
+                  setReportYear('all');
+                  setReportSemester('all');
+                  setReportSection('all');
+                }}
+                className="text-[11px] text-olive dark:text-sage underline hover:opacity-80 ml-auto"
+              >
+                Reset Filters
+              </button>
+            )}
+          </div>
+
+          {reportLoading && (
+            <div className="py-16 text-center">
+              <div className="w-7 h-7 border-2 border-olive dark:border-sage border-t-transparent animate-spin mx-auto mb-3"></div>
+              <p className="font-mono text-xs text-charcoal-muted dark:text-cream-muted uppercase tracking-wider">
+                Generating co-curricular audit report...
+              </p>
+            </div>
+          )}
+
+          {reportData && !reportLoading && (
+            <>
+              {/* Summary Metric Cards */}
+              <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+                <div className="p-5 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 dark:border-cream/15 space-y-1">
+                  <span className="text-[10px] font-mono uppercase tracking-widest text-charcoal-subtle dark:text-cream-subtle font-bold">
+                    Audited Students
+                  </span>
+                  <p className="font-serif text-3xl font-bold text-charcoal dark:text-cream">
+                    {reportData.summary.unique_students}
+                  </p>
+                  <span className="text-[11px] font-mono text-charcoal-subtle dark:text-cream-subtle">
+                    {reportData.summary.total_events} Activities
+                  </span>
+                </div>
+
+                <div className="p-5 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 dark:border-cream/15 space-y-1">
+                  <span className="text-[10px] font-mono uppercase tracking-widest text-charcoal-subtle dark:text-cream-subtle font-bold">
+                    Total Enrolments
+                  </span>
+                  <p className="font-serif text-3xl font-bold text-charcoal dark:text-cream">
+                    {reportData.summary.total_registrations}
+                  </p>
+                  <span className="text-[11px] font-mono text-olive dark:text-sage">
+                    Events Registered
+                  </span>
+                </div>
+
+                <div className="p-5 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 dark:border-cream/15 space-y-1">
+                  <span className="text-[10px] font-mono uppercase tracking-widest text-charcoal-subtle dark:text-cream-subtle font-bold">
+                    Verified Present
+                  </span>
+                  <p className="font-serif text-3xl font-bold text-olive dark:text-sage">
+                    {reportData.summary.total_attended}
+                  </p>
+                  <span className="text-[11px] font-mono text-charcoal-subtle dark:text-cream-subtle">
+                    {reportData.summary.overall_attendance_rate}% Verified Rate
+                  </span>
+                </div>
+
+                <div className="p-5 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 dark:border-cream/15 space-y-1">
+                  <span className="text-[10px] font-mono uppercase tracking-widest text-charcoal-subtle dark:text-cream-subtle font-bold">
+                    Badges Earned
+                  </span>
+                  <p className="font-serif text-3xl font-bold text-charcoal dark:text-cream">
+                    {(reportData.student_roster || []).reduce((acc, s) => acc + (s.badges_count || 0), 0)}
+                  </p>
+                  <span className="text-[11px] font-mono text-charcoal-subtle dark:text-cream-subtle">
+                    Skill & Spirit Honors
+                  </span>
+                </div>
+
+                <div className="p-5 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 dark:border-cream/15 space-y-1">
+                  <span className="text-[10px] font-mono uppercase tracking-widest text-charcoal-subtle dark:text-cream-subtle font-bold">
+                    Certificates
+                  </span>
+                  <p className="font-serif text-3xl font-bold text-charcoal dark:text-cream">
+                    {(reportData.student_roster || []).reduce((acc, s) => acc + (s.certificates_count || 0), 0)}
+                  </p>
+                  <span className="text-[11px] font-mono text-olive dark:text-sage">
+                    Verifiable Credentials
+                  </span>
+                </div>
+              </div>
+
+              {/* Semester & Section Aggregations Grid */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                {/* Semester Breakdown */}
+                <div className="p-6 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 dark:border-cream/15 space-y-4">
+                  <h3 className="font-serif font-bold text-lg text-charcoal dark:text-cream">
+                    Semester-Wise Participation Distribution
+                  </h3>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs font-mono">
+                      <thead className="border-b editorial-rule text-[10px] uppercase text-charcoal-subtle dark:text-cream-subtle">
+                        <tr>
+                          <th className="py-2">Semester</th>
+                          <th className="py-2 text-right">Students</th>
+                          <th className="py-2 text-right">Registrations</th>
+                          <th className="py-2 text-right">Verified Present</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-charcoal/5 dark:divide-cream/5">
+                        {(reportData.by_semester || []).map((row) => (
+                          <tr key={row.semester} className="hover:bg-olive/5 dark:hover:bg-sage/5">
+                            <td className="py-2 font-bold text-charcoal dark:text-cream">Semester {row.semester}</td>
+                            <td className="py-2 text-right">{row.student_count}</td>
+                            <td className="py-2 text-right">{row.registrations}</td>
+                            <td className="py-2 text-right text-olive dark:text-sage font-bold">{row.attended}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                {/* Section Breakdown */}
+                <div className="p-6 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 dark:border-cream/15 space-y-4">
+                  <h3 className="font-serif font-bold text-lg text-charcoal dark:text-cream">
+                    Section-Wise Activity Distribution
+                  </h3>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs font-mono">
+                      <thead className="border-b editorial-rule text-[10px] uppercase text-charcoal-subtle dark:text-cream-subtle">
+                        <tr>
+                          <th className="py-2">Section</th>
+                          <th className="py-2 text-right">Students</th>
+                          <th className="py-2 text-right">Registrations</th>
+                          <th className="py-2 text-right">Verified Present</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-charcoal/5 dark:divide-cream/5">
+                        {(reportData.by_section || []).map((row) => (
+                          <tr key={row.section} className="hover:bg-olive/5 dark:hover:bg-sage/5">
+                            <td className="py-2 font-bold text-charcoal dark:text-cream">Section {row.section}</td>
+                            <td className="py-2 text-right">{row.student_count}</td>
+                            <td className="py-2 text-right">{row.registrations}</td>
+                            <td className="py-2 text-right text-olive dark:text-sage font-bold">{row.attended}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+
+              {/* Student-Wise Granular Audit Table */}
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <h3 className="font-serif font-bold text-xl text-charcoal dark:text-cream">
+                    Student-Wise Activity & Achievement Ledger ({(reportData.student_roster || []).length} Records)
+                  </h3>
+                </div>
+
+                <div className="overflow-x-auto border border-charcoal/15 dark:border-cream/15 bg-canvas-subtle dark:bg-obsidian-subtle">
+                  <table className="w-full text-left text-xs font-mono text-charcoal dark:text-cream">
+                    <thead className="bg-canvas dark:bg-obsidian border-b editorial-rule text-[10px] uppercase tracking-wider text-charcoal-subtle dark:text-cream-subtle font-bold">
+                      <tr>
+                        <th className="p-3">USN</th>
+                        <th className="p-3">Student Name</th>
+                        <th className="p-3">Sem</th>
+                        <th className="p-3">Sec</th>
+                        <th className="p-3 text-right">Registered</th>
+                        <th className="p-3 text-right">Attended</th>
+                        <th className="p-3 text-right">Badges</th>
+                        <th className="p-3 text-right">Certificates</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-charcoal/10 dark:divide-cream/10 text-[11px]">
+                      {(reportData.student_roster || []).map((st) => (
+                        <tr key={st.usn} className="hover:bg-olive/5 dark:hover:bg-sage/5 transition">
+                          <td className="p-3 font-bold text-olive dark:text-sage">{st.usn || 'N/A'}</td>
+                          <td className="p-3 font-sans font-medium text-charcoal dark:text-cream">{st.student_name || st.full_name}</td>
+                          <td className="p-3">Sem {st.semester || '-'}</td>
+                          <td className="p-3">{st.section || '-'}</td>
+                          <td className="p-3 text-right font-medium">{st.total_registered ?? st.events_registered ?? 0}</td>
+                          <td className="p-3 text-right">
+                            <span className={`font-bold ${(st.total_attended ?? st.events_attended ?? 0) > 0 ? 'text-olive dark:text-sage' : 'text-charcoal-subtle dark:text-cream-subtle'}`}>
+                              {st.total_attended ?? st.events_attended ?? 0}
+                            </span>
+                          </td>
+                          <td className="p-3 text-right">
+                            <span className="px-1.5 py-0.5 bg-canvas dark:bg-obsidian border border-charcoal/10 dark:border-cream/10 text-olive dark:text-sage font-bold">
+                              {st.badges_count || 0}
+                            </span>
+                          </td>
+                          <td className="p-3 text-right">
+                            <span className="px-1.5 py-0.5 bg-canvas dark:bg-obsidian border border-charcoal/10 dark:border-cream/10 font-bold">
+                              {st.certificates_count || 0}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+
       {/* TAB 1: OVERVIEW */}
       {activeTab === 'overview' && stats && (
-        <div className="space-y-8 animate-fadeIn">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <div className="cosmic-card p-5 rounded-2xl space-y-1">
-              <span className="text-xs text-slate-400 uppercase font-semibold">Total Issues</span>
-              <p className="text-3xl font-extrabold text-white font-display">{stats.issues.total}</p>
-              <span className="text-[11px] text-blue-400">{stats.issues.published} Published</span>
+        <div className="space-y-12 animate-fadeIn">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
+            <div className="bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 dark:border-cream/15 p-6 space-y-1">
+              <span className="text-[10px] font-mono uppercase tracking-widest text-charcoal-subtle dark:text-cream-subtle font-bold">Total Issues</span>
+              <p className="font-serif text-4xl font-bold text-charcoal dark:text-cream">{stats.issues.total}</p>
+              <span className="text-xs font-mono text-olive dark:text-sage">{stats.issues.published} Published Editions</span>
             </div>
-            <div className="cosmic-card p-5 rounded-2xl space-y-1">
-              <span className="text-xs text-slate-400 uppercase font-semibold">Articles</span>
-              <p className="text-3xl font-extrabold text-white font-display">{stats.articles.total}</p>
-              <span className="text-[11px] text-cyan-400">{stats.articles.published} Live on Portal</span>
+            <div className="bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 dark:border-cream/15 p-6 space-y-1">
+              <span className="text-[10px] font-mono uppercase tracking-widest text-charcoal-subtle dark:text-cream-subtle font-bold">Articles</span>
+              <p className="font-serif text-4xl font-bold text-charcoal dark:text-cream">{stats.articles.total}</p>
+              <span className="text-xs font-mono text-olive dark:text-sage">{stats.articles.published} Live on Repository</span>
             </div>
-            <div className="cosmic-card p-5 rounded-2xl space-y-1">
-              <span className="text-xs text-slate-400 uppercase font-semibold">COSMOS Events</span>
-              <p className="text-3xl font-extrabold text-white font-display">{stats.events.total}</p>
-              <span className="text-[11px] text-amber-400">{stats.events.upcoming} Active</span>
+            <div className="bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 dark:border-cream/15 p-6 space-y-1">
+              <span className="text-[10px] font-mono uppercase tracking-widest text-charcoal-subtle dark:text-cream-subtle font-bold">COSMOS Events</span>
+              <p className="font-serif text-4xl font-bold text-charcoal dark:text-cream">{stats.events.total}</p>
+              <span className="text-xs font-mono text-olive dark:text-sage">{stats.events.upcoming} Active Symposia</span>
             </div>
-            <div className="cosmic-card p-5 rounded-2xl space-y-1">
-              <span className="text-xs text-slate-400 uppercase font-semibold">Student Registrations</span>
-              <p className="text-3xl font-extrabold text-white font-display">{stats.registrations.total}</p>
-              <span className="text-[11px] text-emerald-400">Enrolled Students</span>
+            <div className="bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 dark:border-cream/15 p-6 space-y-1">
+              <span className="text-[10px] font-mono uppercase tracking-widest text-charcoal-subtle dark:text-cream-subtle font-bold">Student Enrolments</span>
+              <p className="font-serif text-4xl font-bold text-charcoal dark:text-cream">{stats.registrations.total}</p>
+              <span className="text-xs font-mono text-olive dark:text-sage">Enrolled Scholars</span>
             </div>
           </div>
 
-          <div className="cosmic-card p-6 rounded-2xl space-y-4">
-            <h3 className="text-base font-bold text-white font-display flex items-center gap-2">
-              <Shield className="w-4 h-4 text-emerald-400" />
+          <div className="bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 dark:border-cream/15 p-8 space-y-4">
+            <h3 className="font-serif text-xl font-bold text-charcoal dark:text-cream flex items-center gap-2">
+              <Shield className="w-5 h-5 text-olive dark:text-sage" />
               <span>Institutional Handover & Administrative Continuity</span>
             </h3>
-            <p className="text-xs text-slate-300 leading-relaxed">
-              COSMOSPHERE is architected for frictionless administrative succession across student graduation cycles and faculty coordinator rotations.
+            <p className="text-xs text-charcoal-muted dark:text-cream-muted leading-relaxed font-sans max-w-3xl">
+              COSMOSPHERE is engineered for frictionless administrative succession across student graduation cycles and faculty coordinator rotations.
               Role delegations, permission assignments, and access recoveries are fully decoupled from codebase modifications and recorded permanently in the immutable audit log below.
             </p>
-            <div className="pt-2 flex flex-wrap gap-3">
-              <div className="p-3 bg-slate-950 border border-slate-800 rounded-xl text-xs space-y-1 flex-1">
-                <span className="font-semibold text-white block">CLI Super-Admin Recovery</span>
-                <code className="text-[11px] text-blue-400 font-mono">npm run admin:recover -- --email="hod.cse@jnnce.ac.in"</code>
+            <div className="pt-4 flex flex-wrap gap-4">
+              <div className="p-4 bg-canvas dark:bg-obsidian border border-charcoal/15 dark:border-cream/15 text-xs font-mono space-y-1 flex-1 min-w-[280px]">
+                <span className="font-bold text-charcoal dark:text-cream block">CLI Super-Admin Recovery</span>
+                <code className="text-[11px] text-olive dark:text-sage">npm run admin:recover -- --email="hod.cse@jnnce.ac.in"</code>
               </div>
-              <div className="p-3 bg-slate-950 border border-slate-800 rounded-xl text-xs space-y-1 flex-1">
-                <span className="font-semibold text-white block">Hot Database Backup</span>
-                <code className="text-[11px] text-blue-400 font-mono">sqlite3 data/cosmosphere.sqlite ".backup 'backup.sqlite'"</code>
+              <div className="p-4 bg-canvas dark:bg-obsidian border border-charcoal/15 dark:border-cream/15 text-xs font-mono space-y-1 flex-1 min-w-[280px]">
+                <span className="font-bold text-charcoal dark:text-cream block">Hot Database Backup</span>
+                <code className="text-[11px] text-olive dark:text-sage">sqlite3 data/cosmosphere.sqlite ".backup 'backup.sqlite'"</code>
               </div>
             </div>
           </div>
@@ -335,22 +664,22 @@ export const AdminDashboard: React.FC = () => {
       {/* TAB 2: ISSUES MANAGEMENT */}
       {activeTab === 'issues' && (
         <div className="space-y-6 animate-fadeIn">
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-bold text-white font-display">COSMOBIT Issue Repository</h2>
+          <div className="flex items-center justify-between border-b editorial-rule pb-4">
+            <h2 className="font-serif text-2xl font-bold text-charcoal dark:text-cream">COSMOBIT Issue Repository</h2>
             <button
               onClick={() => setShowNewIssueModal(true)}
-              className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow"
+              className="btn-editorial-solid"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>Create New Issue</span>
+              <span>Create Issue</span>
             </button>
           </div>
 
-          <div className="cosmic-card rounded-2xl overflow-hidden border border-slate-800">
-            <table className="w-full text-left text-xs text-slate-300">
-              <thead className="bg-slate-950 border-b border-slate-800 text-[11px] uppercase font-bold text-slate-400">
+          <div className="border border-charcoal/15 dark:border-cream/15 overflow-x-auto bg-canvas-subtle dark:bg-obsidian-subtle">
+            <table className="w-full text-left text-xs font-mono text-charcoal dark:text-cream">
+              <thead className="bg-canvas dark:bg-obsidian border-b editorial-rule text-[10px] uppercase font-bold text-charcoal-subtle dark:text-cream-subtle">
                 <tr>
-                  <th className="p-4">Volume & Issue</th>
+                  <th className="p-4">Edition</th>
                   <th className="p-4">Title</th>
                   <th className="p-4">Academic Year</th>
                   <th className="p-4">Status</th>
@@ -358,26 +687,28 @@ export const AdminDashboard: React.FC = () => {
                   <th className="p-4 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-800">
+              <tbody className="divide-y editorial-rule">
                 {issues.map((iss) => (
-                  <tr key={iss.id} className="hover:bg-slate-900/40">
-                    <td className="p-4 font-mono font-bold text-white">
-                      Vol {iss.volume} Iss {iss.issue_number}
+                  <tr key={iss.id} className="hover:bg-charcoal/5 dark:hover:bg-cream/5">
+                    <td className="p-4 font-bold">
+                      Vol. {iss.volume} Iss. {iss.issue_number}
                     </td>
-                    <td className="p-4 font-semibold text-white">{iss.title}</td>
-                    <td className="p-4 font-mono text-slate-400">{iss.academic_year}</td>
+                    <td className="p-4 font-sans font-bold">{iss.title}</td>
+                    <td className="p-4 text-charcoal-subtle dark:text-cream-subtle">{iss.academic_year}</td>
                     <td className="p-4">
-                      <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
-                        iss.status === 'published' ? 'bg-emerald-950 text-emerald-400 border border-emerald-800' : 'bg-amber-950 text-amber-400 border border-amber-800'
+                      <span className={`px-2 py-0.5 text-[9px] font-bold uppercase tracking-widest ${
+                        iss.status === 'published'
+                          ? 'bg-canvas dark:bg-obsidian text-olive dark:text-sage border border-olive/30 dark:border-sage/30'
+                          : 'bg-canvas dark:bg-obsidian text-ochre border border-ochre/30'
                       }`}>
                         {iss.status}
                       </span>
                     </td>
-                    <td className="p-4 font-mono">{iss.download_count}</td>
-                    <td className="p-4 text-right space-x-2">
+                    <td className="p-4">{iss.download_count}</td>
+                    <td className="p-4 text-right">
                       <button
                         onClick={() => handleToggleIssueStatus(iss.id, iss.status)}
-                        className="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px]"
+                        className="px-3 py-1 border border-charcoal/20 dark:border-cream/20 text-[10px] uppercase tracking-wider hover:bg-charcoal/5 dark:hover:bg-cream/5 transition"
                       >
                         {iss.status === 'published' ? 'Unpublish' : 'Publish'}
                       </button>
@@ -390,96 +721,96 @@ export const AdminDashboard: React.FC = () => {
 
           {/* New Issue Modal */}
           {showNewIssueModal && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
-              <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 w-full max-w-lg space-y-4">
-                <h3 className="text-base font-bold text-white">Create COSMOBIT Magazine Issue</h3>
-                <form onSubmit={handleCreateIssue} className="space-y-3 text-xs">
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-charcoal/80 dark:bg-black/85 backdrop-blur-sm">
+              <div className="bg-canvas dark:bg-obsidian border border-charcoal/20 dark:border-cream/20 p-8 w-full max-w-lg space-y-4">
+                <h3 className="font-serif text-xl font-bold text-charcoal dark:text-cream">Create COSMOBIT Magazine Issue</h3>
+                <form onSubmit={handleCreateIssue} className="space-y-3 text-xs font-mono">
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="text-slate-400 block mb-1">Volume Number</label>
+                      <label className="text-charcoal-subtle dark:text-cream-subtle block mb-1">Volume Number</label>
                       <input
                         type="number"
                         required
                         value={issueVol}
                         onChange={(e) => setIssueVol(Number(e.target.value))}
-                        className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-white"
+                        className="w-full px-3 py-2 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 dark:border-cream/15 text-charcoal dark:text-cream"
                       />
                     </div>
                     <div>
-                      <label className="text-slate-400 block mb-1">Issue Number</label>
+                      <label className="text-charcoal-subtle dark:text-cream-subtle block mb-1">Issue Number</label>
                       <input
                         type="number"
                         required
                         value={issueNum}
                         onChange={(e) => setIssueNum(Number(e.target.value))}
-                        className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-white"
+                        className="w-full px-3 py-2 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 dark:border-cream/15 text-charcoal dark:text-cream"
                       />
                     </div>
                   </div>
                   <div>
-                    <label className="text-slate-400 block mb-1">Issue Title</label>
+                    <label className="text-charcoal-subtle dark:text-cream-subtle block mb-1">Issue Title</label>
                     <input
                       type="text"
                       required
                       value={issueTitle}
                       onChange={(e) => setIssueTitle(e.target.value)}
                       placeholder="e.g. Next-Gen Computing Horizons"
-                      className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-white"
+                      className="w-full px-3 py-2 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 dark:border-cream/15 text-charcoal dark:text-cream"
                     />
                   </div>
                   <div>
-                    <label className="text-slate-400 block mb-1">Academic Year</label>
+                    <label className="text-charcoal-subtle dark:text-cream-subtle block mb-1">Academic Year</label>
                     <input
                       type="text"
                       required
                       value={issueYear}
                       onChange={(e) => setIssueYear(e.target.value)}
                       placeholder="2025-2026"
-                      className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-white"
+                      className="w-full px-3 py-2 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 dark:border-cream/15 text-charcoal dark:text-cream"
                     />
                   </div>
                   <div>
-                    <label className="text-slate-400 block mb-1">Theme (Optional)</label>
+                    <label className="text-charcoal-subtle dark:text-cream-subtle block mb-1">Theme (Optional)</label>
                     <input
                       type="text"
                       value={issueTheme}
                       onChange={(e) => setIssueTheme(e.target.value)}
                       placeholder="e.g. Cyber Resilience & Agentic AI"
-                      className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-white"
+                      className="w-full px-3 py-2 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 dark:border-cream/15 text-charcoal dark:text-cream"
                     />
                   </div>
                   <div>
-                    <label className="text-slate-400 block mb-1">Cover Image URL</label>
+                    <label className="text-charcoal-subtle dark:text-cream-subtle block mb-1">Cover Image URL</label>
                     <input
                       type="url"
                       required
                       value={issueCover}
                       onChange={(e) => setIssueCover(e.target.value)}
-                      className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-white"
+                      className="w-full px-3 py-2 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 dark:border-cream/15 text-charcoal dark:text-cream"
                     />
                   </div>
                   <div>
-                    <label className="text-slate-400 block mb-1">PDF File URL</label>
+                    <label className="text-charcoal-subtle dark:text-cream-subtle block mb-1">PDF File URL</label>
                     <input
                       type="text"
                       required
                       value={issuePdf}
                       onChange={(e) => setIssuePdf(e.target.value)}
-                      className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-white"
+                      className="w-full px-3 py-2 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 dark:border-cream/15 text-charcoal dark:text-cream"
                     />
                   </div>
 
-                  <div className="flex justify-end gap-2 pt-3">
+                  <div className="flex justify-end gap-3 pt-4">
                     <button
                       type="button"
                       onClick={() => setShowNewIssueModal(false)}
-                      className="px-4 py-2 bg-slate-800 text-slate-300 rounded-xl"
+                      className="btn-editorial-outline"
                     >
                       Cancel
                     </button>
                     <button
                       type="submit"
-                      className="px-4 py-2 bg-blue-600 text-white font-semibold rounded-xl"
+                      className="btn-editorial-solid"
                     >
                       Create Issue
                     </button>
@@ -494,13 +825,13 @@ export const AdminDashboard: React.FC = () => {
       {/* TAB 3: ARTICLES MANAGEMENT */}
       {activeTab === 'articles' && (
         <div className="space-y-6 animate-fadeIn">
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-bold text-white font-display">Submitted Articles & Reviews</h2>
+          <div className="flex items-center justify-between border-b editorial-rule pb-4">
+            <h2 className="font-serif text-2xl font-bold text-charcoal dark:text-cream">Submitted Articles & Editorial Reviews</h2>
           </div>
 
-          <div className="cosmic-card rounded-2xl overflow-hidden border border-slate-800">
-            <table className="w-full text-left text-xs text-slate-300">
-              <thead className="bg-slate-950 border-b border-slate-800 text-[11px] uppercase font-bold text-slate-400">
+          <div className="border border-charcoal/15 dark:border-cream/15 overflow-x-auto bg-canvas-subtle dark:bg-obsidian-subtle">
+            <table className="w-full text-left text-xs font-mono text-charcoal dark:text-cream">
+              <thead className="bg-canvas dark:bg-obsidian border-b editorial-rule text-[10px] uppercase font-bold text-charcoal-subtle dark:text-cream-subtle">
                 <tr>
                   <th className="p-4">Title</th>
                   <th className="p-4">Author</th>
@@ -509,37 +840,39 @@ export const AdminDashboard: React.FC = () => {
                   <th className="p-4 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-800">
+              <tbody className="divide-y editorial-rule">
                 {articles.map((art) => (
-                  <tr key={art.id} className="hover:bg-slate-900/40">
-                    <td className="p-4 font-semibold text-white max-w-xs truncate">{art.title}</td>
-                    <td className="p-4">{art.author_name}</td>
+                  <tr key={art.id} className="hover:bg-charcoal/5 dark:hover:bg-cream/5">
+                    <td className="p-4 font-sans font-bold max-w-xs truncate">{art.title}</td>
+                    <td className="p-4 text-charcoal-subtle dark:text-cream-subtle">{art.author_name}</td>
                     <td className="p-4">
-                      <span className="px-2 py-0.5 rounded text-[10px] bg-cyan-950 text-cyan-300 border border-cyan-800">
+                      <span className="px-2 py-0.5 text-[10px] uppercase font-bold bg-canvas dark:bg-obsidian border border-charcoal/15 dark:border-cream/15">
                         {art.category}
                       </span>
                     </td>
                     <td className="p-4">
-                      <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
-                        art.status === 'published' ? 'bg-emerald-950 text-emerald-400 border border-emerald-800' : 'bg-amber-950 text-amber-400 border border-amber-800'
+                      <span className={`px-2 py-0.5 text-[9px] font-bold uppercase tracking-widest ${
+                        art.status === 'published'
+                          ? 'bg-canvas dark:bg-obsidian text-olive dark:text-sage border border-olive/30 dark:border-sage/30'
+                          : 'bg-canvas dark:bg-obsidian text-ochre border border-ochre/30'
                       }`}>
                         {art.status}
                       </span>
                     </td>
-                    <td className="p-4 text-right space-x-2">
+                    <td className="p-4 text-right">
                       {art.status !== 'published' ? (
                         <button
                           onClick={() => handleArticleStatus(art.id, 'published')}
-                          className="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-semibold"
+                          className="px-3 py-1 bg-olive text-canvas dark:bg-sage dark:text-obsidian text-[10px] uppercase font-bold tracking-wider hover:opacity-90 transition"
                         >
                           Approve & Publish
                         </button>
                       ) : (
                         <button
                           onClick={() => handleArticleStatus(art.id, 'draft')}
-                          className="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px]"
+                          className="px-3 py-1 border border-charcoal/20 dark:border-cream/20 text-[10px] uppercase tracking-wider hover:bg-charcoal/5 dark:hover:bg-cream/5 transition"
                         >
-                          Move to Draft
+                          Revert to Draft
                         </button>
                       )}
                     </td>
@@ -554,11 +887,11 @@ export const AdminDashboard: React.FC = () => {
       {/* TAB 4: EVENTS & ATTENDEES */}
       {activeTab === 'events' && (
         <div className="space-y-6 animate-fadeIn">
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-bold text-white font-display">COSMOS Events & Enrolled Attendees</h2>
+          <div className="flex items-center justify-between border-b editorial-rule pb-4">
+            <h2 className="font-serif text-2xl font-bold text-charcoal dark:text-cream">COSMOS Assemblies & Enrolled Attendees</h2>
             <button
               onClick={() => setShowNewEventModal(true)}
-              className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow"
+              className="btn-editorial-solid"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Create Event</span>
@@ -569,23 +902,25 @@ export const AdminDashboard: React.FC = () => {
             {events.map((evt) => (
               <div
                 key={evt.id}
-                className={`cosmic-card p-5 rounded-2xl space-y-3 cursor-pointer transition ${
-                  selectedEventId === evt.id ? 'border-amber-500 bg-slate-900/90' : 'border-slate-800'
+                className={`bg-canvas-subtle dark:bg-obsidian-subtle border p-6 space-y-3 cursor-pointer transition ${
+                  selectedEventId === evt.id
+                    ? 'border-olive dark:border-sage'
+                    : 'border-charcoal/15 dark:border-cream/15 hover:border-charcoal/30 dark:hover:border-cream/30'
                 }`}
                 onClick={() => inspectAttendees(evt.id)}
               >
-                <div className="flex items-center justify-between">
-                  <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-950 text-amber-300 border border-amber-800">
+                <div className="flex items-center justify-between text-xs font-mono">
+                  <span className="px-2 py-0.5 text-[9px] uppercase tracking-widest font-bold bg-canvas dark:bg-obsidian border border-charcoal/15 dark:border-cream/15">
                     {evt.category}
                   </span>
-                  <span className="text-xs font-mono font-bold text-emerald-400">
+                  <span className="font-bold text-olive dark:text-sage">
                     {evt.current_count} / {evt.max_capacity} Enrolled
                   </span>
                 </div>
-                <h4 className="text-sm font-bold text-white line-clamp-1">{evt.title}</h4>
-                <p className="text-[11px] text-slate-400">{new Date(evt.start_time).toLocaleDateString()} • {evt.venue}</p>
-                <div className="pt-2 flex items-center justify-between border-t border-slate-800 text-xs">
-                  <span className="text-blue-400 font-semibold">Click to View Attendees →</span>
+                <h4 className="font-serif text-lg font-bold text-charcoal dark:text-cream line-clamp-1">{evt.title}</h4>
+                <p className="text-xs font-mono text-charcoal-subtle dark:text-cream-subtle">{new Date(evt.start_time).toLocaleDateString()} • {evt.venue}</p>
+                <div className="pt-2 flex items-center justify-between border-t editorial-rule text-xs font-mono">
+                  <span className="text-olive dark:text-sage font-bold">Inspect Attendees →</span>
                 </div>
               </div>
             ))}
@@ -593,15 +928,15 @@ export const AdminDashboard: React.FC = () => {
 
           {/* Attendees List for Selected Event */}
           {selectedEventId && (
-            <div className="cosmic-card p-6 rounded-2xl border border-slate-800 space-y-4 animate-fadeIn">
-              <div className="flex items-center justify-between border-b border-slate-800 pb-4">
+            <div className="bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 dark:border-cream/15 p-8 space-y-6 animate-fadeIn">
+              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between border-b editorial-rule pb-4 gap-4">
                 <div>
-                  <h3 className="text-base font-bold text-white">Attendee Manifest</h3>
-                  <p className="text-xs text-slate-400">{attendees.length} Verified Student Registrations</p>
+                  <h3 className="font-serif text-xl font-bold text-charcoal dark:text-cream">Attendee Manifest</h3>
+                  <p className="text-xs font-mono text-charcoal-subtle dark:text-cream-subtle">{attendees.length} Verified Student Registrations</p>
                 </div>
                 <a
                   href={api.getExportAttendeesUrl(selectedEventId)}
-                  className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow"
+                  className="btn-editorial-outline text-xs"
                   download
                 >
                   <Download className="w-3.5 h-3.5" />
@@ -610,32 +945,32 @@ export const AdminDashboard: React.FC = () => {
               </div>
 
               {attendees.length === 0 ? (
-                <p className="text-xs text-slate-400 py-6 text-center">No students registered yet for this event.</p>
+                <p className="text-xs font-mono text-charcoal-subtle dark:text-cream-subtle py-8 text-center">No students registered yet for this event.</p>
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs text-slate-300">
-                    <thead className="bg-slate-950 text-[10px] uppercase font-bold text-slate-500 border-b border-slate-800">
+                <div className="overflow-x-auto border border-charcoal/15 dark:border-cream/15">
+                  <table className="w-full text-left text-xs font-mono text-charcoal dark:text-cream">
+                    <thead className="bg-canvas dark:bg-obsidian text-[10px] uppercase font-bold text-charcoal-subtle dark:text-cream-subtle border-b editorial-rule">
                       <tr>
                         <th className="p-3">Ref Code</th>
-                        <th className="p-3">Student Name</th>
-                        <th className="p-3">USN</th>
+                        <th className="p-3">Scholar Name</th>
+                        <th className="p-3">VTU USN</th>
                         <th className="p-3">Email</th>
                         <th className="p-3">Sem & Sec</th>
                         <th className="p-3">Phone</th>
                         <th className="p-3">Status</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-800 font-mono text-[11px]">
+                    <tbody className="divide-y editorial-rule text-[11px]">
                       {attendees.map((att) => (
-                        <tr key={att.id} className="hover:bg-slate-900/40">
-                          <td className="p-3 text-blue-400 font-bold">{att.registration_ref}</td>
-                          <td className="p-3 font-sans text-white font-medium">{att.student_name}</td>
+                        <tr key={att.id} className="hover:bg-charcoal/5 dark:hover:bg-cream/5">
+                          <td className="p-3 font-bold text-olive dark:text-sage">{att.registration_ref}</td>
+                          <td className="p-3 font-sans font-bold text-charcoal dark:text-cream">{att.student_name}</td>
                           <td className="p-3 font-bold">{att.usn}</td>
-                          <td className="p-3 font-sans text-slate-400">{att.email}</td>
-                          <td className="p-3 font-sans">{att.semester}th {att.section}</td>
-                          <td className="p-3 text-slate-400">{att.phone}</td>
-                          <td className="p-3 font-sans">
-                            <span className="px-2 py-0.5 rounded text-[10px] bg-emerald-950 text-emerald-400 border border-emerald-800">
+                          <td className="p-3 text-charcoal-subtle dark:text-cream-subtle">{att.email}</td>
+                          <td className="p-3">{att.semester}th {att.section}</td>
+                          <td className="p-3 text-charcoal-subtle dark:text-cream-subtle">{att.phone}</td>
+                          <td className="p-3">
+                            <span className="px-2 py-0.5 text-[9px] uppercase font-bold bg-canvas dark:bg-obsidian text-olive dark:text-sage border border-olive/30 dark:border-sage/30">
                               {att.status}
                             </span>
                           </td>
@@ -650,12 +985,12 @@ export const AdminDashboard: React.FC = () => {
 
           {/* New Event Modal */}
           {showNewEventModal && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
-              <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 w-full max-w-lg space-y-4">
-                <h3 className="text-base font-bold text-white">Create Department Event</h3>
-                <form onSubmit={handleCreateEvent} className="space-y-3 text-xs">
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-charcoal/80 dark:bg-black/85 backdrop-blur-sm">
+              <div className="bg-canvas dark:bg-obsidian border border-charcoal/20 dark:border-cream/20 p-8 w-full max-w-lg space-y-4">
+                <h3 className="font-serif text-xl font-bold text-charcoal dark:text-cream">Create Department Event</h3>
+                <form onSubmit={handleCreateEvent} className="space-y-3 text-xs font-mono">
                   <div>
-                    <label className="text-slate-400 block mb-1">Event Title</label>
+                    <label className="text-charcoal-subtle dark:text-cream-subtle block mb-1">Event Title</label>
                     <input
                       type="text"
                       required
@@ -665,26 +1000,26 @@ export const AdminDashboard: React.FC = () => {
                         setEventSlug(e.target.value.toLowerCase().replace(/[^a-z0-9]+/g, '-'));
                       }}
                       placeholder="e.g. Distributed Computing Hands-on Workshop"
-                      className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-white"
+                      className="w-full px-3 py-2 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 dark:border-cream/15 text-charcoal dark:text-cream"
                     />
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="text-slate-400 block mb-1">Slug</label>
+                      <label className="text-charcoal-subtle dark:text-cream-subtle block mb-1">Slug</label>
                       <input
                         type="text"
                         required
                         value={eventSlug}
                         onChange={(e) => setEventSlug(e.target.value)}
-                        className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-white"
+                        className="w-full px-3 py-2 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 dark:border-cream/15 text-charcoal dark:text-cream"
                       />
                     </div>
                     <div>
-                      <label className="text-slate-400 block mb-1">Category</label>
+                      <label className="text-charcoal-subtle dark:text-cream-subtle block mb-1">Category</label>
                       <select
                         value={eventCategory}
                         onChange={(e: any) => setEventCategory(e.target.value)}
-                        className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-white"
+                        className="w-full px-3 py-2 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 dark:border-cream/15 text-charcoal dark:text-cream"
                       >
                         <option value="Workshop">Workshop</option>
                         <option value="Hackathon">Hackathon</option>
@@ -694,72 +1029,72 @@ export const AdminDashboard: React.FC = () => {
                     </div>
                   </div>
                   <div>
-                    <label className="text-slate-400 block mb-1">Description</label>
+                    <label className="text-charcoal-subtle dark:text-cream-subtle block mb-1">Description</label>
                     <textarea
                       required
                       rows={2}
                       value={eventDesc}
                       onChange={(e) => setEventDesc(e.target.value)}
                       placeholder="Comprehensive overview of event schedule and learning outcomes..."
-                      className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-white"
+                      className="w-full px-3 py-2 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 dark:border-cream/15 text-charcoal dark:text-cream"
                     />
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="text-slate-400 block mb-1">Venue</label>
+                      <label className="text-charcoal-subtle dark:text-cream-subtle block mb-1">Venue</label>
                       <input
                         type="text"
                         required
                         value={eventVenue}
                         onChange={(e) => setEventVenue(e.target.value)}
-                        className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-white"
+                        className="w-full px-3 py-2 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 dark:border-cream/15 text-charcoal dark:text-cream"
                       />
                     </div>
                     <div>
-                      <label className="text-slate-400 block mb-1">Capacity (Max Seats)</label>
+                      <label className="text-charcoal-subtle dark:text-cream-subtle block mb-1">Capacity (Max Seats)</label>
                       <input
                         type="number"
                         required
                         value={eventCapacity}
                         onChange={(e) => setEventCapacity(Number(e.target.value))}
-                        className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-white"
+                        className="w-full px-3 py-2 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 dark:border-cream/15 text-charcoal dark:text-cream"
                       />
                     </div>
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="text-slate-400 block mb-1">Start Time</label>
+                      <label className="text-charcoal-subtle dark:text-cream-subtle block mb-1">Start Time</label>
                       <input
                         type="datetime-local"
                         required
                         value={eventStart}
                         onChange={(e) => setEventStart(e.target.value)}
-                        className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-white"
+                        className="w-full px-3 py-2 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 dark:border-cream/15 text-charcoal dark:text-cream"
                       />
                     </div>
                     <div>
-                      <label className="text-slate-400 block mb-1">Registration Deadline</label>
+                      <label className="text-charcoal-subtle dark:text-cream-subtle block mb-1">Registration Deadline</label>
                       <input
                         type="datetime-local"
                         required
                         value={eventDeadline}
                         onChange={(e) => setEventDeadline(e.target.value)}
-                        className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-white"
+                        className="w-full px-3 py-2 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 dark:border-cream/15 text-charcoal dark:text-cream"
                       />
                     </div>
                   </div>
 
-                  <div className="flex justify-end gap-2 pt-3">
+                  <div className="flex justify-end gap-3 pt-4">
                     <button
                       type="button"
                       onClick={() => setShowNewEventModal(false)}
-                      className="px-4 py-2 bg-slate-800 text-slate-300 rounded-xl"
+                      className="btn-editorial-outline"
                     >
                       Cancel
                     </button>
                     <button
                       type="submit"
-                      className="px-4 py-2 bg-blue-600 text-white font-semibold rounded-xl"
+                      className="btn-editorial-solid"
                     >
                       Publish Event
                     </button>
@@ -774,16 +1109,16 @@ export const AdminDashboard: React.FC = () => {
       {/* TAB 5: ROLE MANAGEMENT */}
       {activeTab === 'roles' && hasRole('super_admin', 'admin') && (
         <div className="space-y-6 animate-fadeIn">
-          <div className="border-b border-slate-800 pb-4">
-            <h2 className="text-lg font-bold text-white font-display">Institutional Role Provisioning</h2>
-            <p className="text-xs text-slate-400">
+          <div className="border-b editorial-rule pb-4">
+            <h2 className="font-serif text-2xl font-bold text-charcoal dark:text-cream">Institutional Role Provisioning</h2>
+            <p className="text-xs font-mono text-charcoal-subtle dark:text-cream-subtle mt-1">
               Assign or revoke administrative, coordinator, and editorial privileges across department members.
             </p>
           </div>
 
-          <div className="cosmic-card rounded-2xl overflow-hidden border border-slate-800">
-            <table className="w-full text-left text-xs text-slate-300">
-              <thead className="bg-slate-950 border-b border-slate-800 text-[11px] uppercase font-bold text-slate-400">
+          <div className="border border-charcoal/15 dark:border-cream/15 overflow-x-auto bg-canvas-subtle dark:bg-obsidian-subtle">
+            <table className="w-full text-left text-xs font-mono text-charcoal dark:text-cream">
+              <thead className="bg-canvas dark:bg-obsidian border-b editorial-rule text-[10px] uppercase font-bold text-charcoal-subtle dark:text-cream-subtle">
                 <tr>
                   <th className="p-4">User</th>
                   <th className="p-4">Email</th>
@@ -792,38 +1127,38 @@ export const AdminDashboard: React.FC = () => {
                   <th className="p-4 text-right">Role Controls</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-800">
+              <tbody className="divide-y editorial-rule">
                 {usersList.map((u) => (
-                  <tr key={u.id} className="hover:bg-slate-900/40">
-                    <td className="p-4 font-semibold text-white">{u.full_name}</td>
-                    <td className="p-4 font-mono text-slate-400">{u.email}</td>
-                    <td className="p-4 font-mono">{u.usn || u.department || 'CSE'}</td>
+                  <tr key={u.id} className="hover:bg-charcoal/5 dark:hover:bg-cream/5">
+                    <td className="p-4 font-sans font-bold">{u.full_name}</td>
+                    <td className="p-4 text-charcoal-subtle dark:text-cream-subtle">{u.email}</td>
+                    <td className="p-4">{u.usn || u.department || 'CSE'}</td>
                     <td className="p-4">
                       <div className="flex flex-wrap gap-1">
                         {u.roles.map((r) => (
-                          <span key={r} className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-950 text-blue-300 border border-blue-800">
+                          <span key={r} className="px-2 py-0.5 text-[9px] uppercase font-bold bg-canvas dark:bg-obsidian border border-charcoal/15 dark:border-cream/15">
                             {r}
                           </span>
                         ))}
                       </div>
                     </td>
-                    <td className="p-4 text-right space-x-1">
+                    <td className="p-4 text-right space-x-2">
                       <button
                         onClick={() => handleRoleToggle(u, 'faculty_coordinator')}
-                        className={`px-2 py-1 rounded text-[10px] font-medium transition ${
+                        className={`px-2.5 py-1 text-[10px] font-mono uppercase tracking-wider transition border ${
                           u.roles.includes('faculty_coordinator')
-                            ? 'bg-amber-950 text-amber-300 border border-amber-800'
-                            : 'bg-slate-800 text-slate-400 hover:text-white'
+                            ? 'bg-olive text-canvas dark:bg-sage dark:text-obsidian border-olive dark:border-sage font-bold'
+                            : 'border-charcoal/20 dark:border-cream/20 hover:bg-charcoal/5 dark:hover:bg-cream/5'
                         }`}
                       >
                         {u.roles.includes('faculty_coordinator') ? '✓ Coordinator' : '+ Coordinator'}
                       </button>
                       <button
                         onClick={() => handleRoleToggle(u, 'editor')}
-                        className={`px-2 py-1 rounded text-[10px] font-medium transition ${
+                        className={`px-2.5 py-1 text-[10px] font-mono uppercase tracking-wider transition border ${
                           u.roles.includes('editor')
-                            ? 'bg-blue-950 text-blue-300 border border-blue-800'
-                            : 'bg-slate-800 text-slate-400 hover:text-white'
+                            ? 'bg-olive text-canvas dark:bg-sage dark:text-obsidian border-olive dark:border-sage font-bold'
+                            : 'border-charcoal/20 dark:border-cream/20 hover:bg-charcoal/5 dark:hover:bg-cream/5'
                         }`}
                       >
                         {u.roles.includes('editor') ? '✓ Editor' : '+ Editor'}
@@ -840,16 +1175,16 @@ export const AdminDashboard: React.FC = () => {
       {/* TAB 6: AUDIT TRAIL */}
       {activeTab === 'audit' && hasRole('super_admin', 'admin') && (
         <div className="space-y-6 animate-fadeIn">
-          <div className="border-b border-slate-800 pb-4">
-            <h2 className="text-lg font-bold text-white font-display">Administrative Audit Trail</h2>
-            <p className="text-xs text-slate-400">
+          <div className="border-b editorial-rule pb-4">
+            <h2 className="font-serif text-2xl font-bold text-charcoal dark:text-cream">Administrative Audit Trail</h2>
+            <p className="text-xs font-mono text-charcoal-subtle dark:text-cream-subtle mt-1">
               Immutable chronological record of role updates, publication state changes, and administrative actions.
             </p>
           </div>
 
-          <div className="cosmic-card rounded-2xl overflow-hidden border border-slate-800">
-            <table className="w-full text-left text-xs text-slate-300">
-              <thead className="bg-slate-950 border-b border-slate-800 text-[11px] uppercase font-bold text-slate-400">
+          <div className="border border-charcoal/15 dark:border-cream/15 overflow-x-auto bg-canvas-subtle dark:bg-obsidian-subtle">
+            <table className="w-full text-left text-xs font-mono text-charcoal dark:text-cream">
+              <thead className="bg-canvas dark:bg-obsidian border-b editorial-rule text-[10px] uppercase font-bold text-charcoal-subtle dark:text-cream-subtle">
                 <tr>
                   <th className="p-4">Timestamp</th>
                   <th className="p-4">Action</th>
@@ -858,14 +1193,14 @@ export const AdminDashboard: React.FC = () => {
                   <th className="p-4">Details</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-800 font-mono text-[11px]">
+              <tbody className="divide-y editorial-rule text-[11px]">
                 {auditLogs.map((log) => (
-                  <tr key={log.id} className="hover:bg-slate-900/40">
-                    <td className="p-4 text-slate-500">{new Date(log.created_at).toLocaleString()}</td>
-                    <td className="p-4 font-bold text-amber-400">{log.action}</td>
-                    <td className="p-4 text-slate-300 font-sans">{log.actor_email}</td>
-                    <td className="p-4 text-blue-300">{log.entity_type} ({log.entity_id || 'system'})</td>
-                    <td className="p-4 text-slate-400 truncate max-w-xs">{log.details}</td>
+                  <tr key={log.id} className="hover:bg-charcoal/5 dark:hover:bg-cream/5">
+                    <td className="p-4 text-charcoal-subtle dark:text-cream-subtle">{new Date(log.created_at).toLocaleString()}</td>
+                    <td className="p-4 font-bold text-olive dark:text-sage">{log.action}</td>
+                    <td className="p-4 font-sans">{log.actor_email}</td>
+                    <td className="p-4 text-charcoal-subtle dark:text-cream-subtle">{log.entity_type} ({log.entity_id || 'system'})</td>
+                    <td className="p-4 truncate max-w-xs">{log.details}</td>
                   </tr>
                 ))}
               </tbody>

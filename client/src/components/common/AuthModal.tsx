@@ -80,41 +80,41 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, defaultTa
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title={tab === 'login' ? 'Institutional Sign In' : 'Student Account Registration'}>
-      {/* Dev Quick Role Switcher (Development Only) */}
+    <Modal isOpen={isOpen} onClose={onClose} title={tab === 'login' ? 'Institutional Access' : 'Student Scholar Enrolment'}>
+      {/* Dev Quick Role Switcher */}
       {import.meta.env.DEV && (
-        <div className="p-3 bg-blue-950/40 border border-blue-500/20 rounded-xl mb-4">
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-blue-400 mb-2">
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>Quick Evaluation Switcher (Development Mode):</span>
+        <div className="p-3 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 dark:border-cream/15 mb-4">
+          <div className="flex items-center gap-1.5 text-[10px] uppercase font-mono font-bold text-olive dark:text-sage mb-2">
+            <Sparkles className="w-3 h-3" />
+            <span>Evaluation Personas (Dev Mode):</span>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             <button
               type="button"
               onClick={() => handleDevRole('super_admin')}
-              className="px-2.5 py-1.5 bg-blue-900/60 hover:bg-blue-800 text-blue-200 text-xs rounded-lg font-medium border border-blue-700/50 transition flex items-center justify-center gap-1"
+              className="px-2 py-1.5 bg-canvas dark:bg-obsidian hover:bg-olive/10 dark:hover:bg-sage/10 text-charcoal dark:text-cream text-[10px] font-mono border border-charcoal/20 dark:border-cream/20 transition flex items-center justify-center gap-1"
             >
-              <Shield className="w-3 h-3 text-amber-400" />
+              <Shield className="w-3 h-3 text-olive dark:text-sage" />
               <span>Super Admin</span>
             </button>
             <button
               type="button"
               onClick={() => handleDevRole('faculty_coordinator')}
-              className="px-2.5 py-1.5 bg-blue-900/60 hover:bg-blue-800 text-blue-200 text-xs rounded-lg font-medium border border-blue-700/50 transition flex items-center justify-center gap-1"
+              className="px-2 py-1.5 bg-canvas dark:bg-obsidian hover:bg-olive/10 dark:hover:bg-sage/10 text-charcoal dark:text-cream text-[10px] font-mono border border-charcoal/20 dark:border-cream/20 transition flex items-center justify-center gap-1"
             >
               <span>Coordinator</span>
             </button>
             <button
               type="button"
               onClick={() => handleDevRole('editor')}
-              className="px-2.5 py-1.5 bg-blue-900/60 hover:bg-blue-800 text-blue-200 text-xs rounded-lg font-medium border border-blue-700/50 transition flex items-center justify-center gap-1"
+              className="px-2 py-1.5 bg-canvas dark:bg-obsidian hover:bg-olive/10 dark:hover:bg-sage/10 text-charcoal dark:text-cream text-[10px] font-mono border border-charcoal/20 dark:border-cream/20 transition flex items-center justify-center gap-1"
             >
               <span>Editor</span>
             </button>
             <button
               type="button"
               onClick={() => handleDevRole('student')}
-              className="px-2.5 py-1.5 bg-blue-900/60 hover:bg-blue-800 text-blue-200 text-xs rounded-lg font-medium border border-blue-700/50 transition flex items-center justify-center gap-1"
+              className="px-2 py-1.5 bg-canvas dark:bg-obsidian hover:bg-olive/10 dark:hover:bg-sage/10 text-charcoal dark:text-cream text-[10px] font-mono border border-charcoal/20 dark:border-cream/20 transition flex items-center justify-center gap-1"
             >
               <span>Student</span>
             </button>
@@ -123,34 +123,34 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, defaultTa
       )}
 
       {/* Tabs */}
-      <div className="flex border-b border-slate-800 mb-4">
+      <div className="flex border-b editorial-rule mb-4">
         <button
           onClick={() => { setTab('login'); setError(null); }}
-          className={`flex-1 pb-3 text-sm font-semibold transition border-b-2 flex items-center justify-center gap-2 ${
+          className={`flex-1 pb-3 text-xs font-mono uppercase tracking-wider transition border-b-2 flex items-center justify-center gap-2 ${
             tab === 'login'
-              ? 'border-blue-500 text-blue-400'
-              : 'border-transparent text-slate-400 hover:text-slate-200'
+              ? 'border-olive dark:border-sage text-olive dark:text-sage font-bold'
+              : 'border-transparent text-charcoal-subtle dark:text-cream-subtle hover:text-charcoal dark:hover:text-cream'
           }`}
         >
-          <LogIn className="w-4 h-4" />
+          <LogIn className="w-3.5 h-3.5" />
           <span>Sign In</span>
         </button>
         <button
           onClick={() => { setTab('register'); setError(null); }}
-          className={`flex-1 pb-3 text-sm font-semibold transition border-b-2 flex items-center justify-center gap-2 ${
+          className={`flex-1 pb-3 text-xs font-mono uppercase tracking-wider transition border-b-2 flex items-center justify-center gap-2 ${
             tab === 'register'
-              ? 'border-blue-500 text-blue-400'
-              : 'border-transparent text-slate-400 hover:text-slate-200'
+              ? 'border-olive dark:border-sage text-olive dark:text-sage font-bold'
+              : 'border-transparent text-charcoal-subtle dark:text-cream-subtle hover:text-charcoal dark:hover:text-cream'
           }`}
         >
-          <UserPlus className="w-4 h-4" />
-          <span>New Student Sign Up</span>
+          <UserPlus className="w-3.5 h-3.5" />
+          <span>Student Registration</span>
         </button>
       </div>
 
       {error && (
-        <div className="p-3 bg-red-950/60 border border-red-800/60 rounded-xl text-red-200 text-xs flex items-center gap-2">
-          <AlertCircle className="w-4 h-4 text-red-400 flex-shrink-0" />
+        <div className="p-3 bg-red-950/20 border border-red-500/30 text-red-700 dark:text-red-400 text-xs font-mono flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 text-red-500 flex-shrink-0" />
           <span>{error}</span>
         </div>
       )}
@@ -158,7 +158,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, defaultTa
       {tab === 'login' ? (
         <form onSubmit={handleLoginSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1">
+            <label className="block text-xs font-mono uppercase tracking-wider text-charcoal dark:text-cream mb-1">
               Institutional Email
             </label>
             <input
@@ -167,12 +167,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, defaultTa
               value={loginEmail}
               onChange={(e) => setLoginEmail(e.target.value)}
               placeholder="e.g. superadmin@jnnce.ac.in or student.cse@jnnce.ac.in"
-              className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-slate-100 text-sm focus:border-blue-500 focus:outline-none"
+              className="w-full px-3.5 py-2.5 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 dark:border-cream/15 text-charcoal dark:text-cream text-xs font-mono focus:border-olive dark:focus:border-sage focus:outline-none"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1">
+            <label className="block text-xs font-mono uppercase tracking-wider text-charcoal dark:text-cream mb-1">
               Password
             </label>
             <input
@@ -181,14 +181,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, defaultTa
               value={loginPassword}
               onChange={(e) => setLoginPassword(e.target.value)}
               placeholder="Enter password"
-              className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-slate-100 text-sm focus:border-blue-500 focus:outline-none"
+              className="w-full px-3.5 py-2.5 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 dark:border-cream/15 text-charcoal dark:text-cream text-xs font-mono focus:border-olive dark:focus:border-sage focus:outline-none"
             />
           </div>
 
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-2.5 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white rounded-xl text-sm font-semibold transition shadow-lg shadow-blue-600/25"
+            className="w-full btn-editorial-solid"
           >
             {loading ? 'Authenticating...' : 'Sign In to COSMOSPHERE'}
           </button>
@@ -197,43 +197,43 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, defaultTa
         <form onSubmit={handleRegisterSubmit} className="space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">Full Name</label>
+              <label className="block text-[10px] font-mono uppercase tracking-wider text-charcoal dark:text-cream mb-1">Full Name</label>
               <input
                 type="text"
                 required
                 value={regName}
                 onChange={(e) => setRegName(e.target.value)}
                 placeholder="Student Name"
-                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-slate-100 text-xs focus:border-blue-500 focus:outline-none"
+                className="w-full px-3 py-2 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 dark:border-cream/15 text-charcoal dark:text-cream text-xs font-mono focus:border-olive dark:focus:border-sage focus:outline-none"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">VTU USN</label>
+              <label className="block text-[10px] font-mono uppercase tracking-wider text-charcoal dark:text-cream mb-1">VTU USN</label>
               <input
                 type="text"
                 required
                 value={regUsn}
                 onChange={(e) => setRegUsn(e.target.value)}
                 placeholder="4JN22CS..."
-                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-slate-100 text-xs focus:border-blue-500 focus:outline-none uppercase"
+                className="w-full px-3 py-2 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 dark:border-cream/15 text-charcoal dark:text-cream text-xs font-mono focus:border-olive dark:focus:border-sage focus:outline-none uppercase"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">Email</label>
+              <label className="block text-[10px] font-mono uppercase tracking-wider text-charcoal dark:text-cream mb-1">Email</label>
               <input
                 type="email"
                 required
                 value={regEmail}
                 onChange={(e) => setRegEmail(e.target.value)}
                 placeholder="name@jnnce.ac.in"
-                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-slate-100 text-xs focus:border-blue-500 focus:outline-none"
+                className="w-full px-3 py-2 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 dark:border-cream/15 text-charcoal dark:text-cream text-xs font-mono focus:border-olive dark:focus:border-sage focus:outline-none"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">Password</label>
+              <label className="block text-[10px] font-mono uppercase tracking-wider text-charcoal dark:text-cream mb-1">Password</label>
               <input
                 type="password"
                 required
@@ -241,18 +241,18 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, defaultTa
                 value={regPassword}
                 onChange={(e) => setRegPassword(e.target.value)}
                 placeholder="Min 6 characters"
-                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-slate-100 text-xs focus:border-blue-500 focus:outline-none"
+                className="w-full px-3 py-2 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 dark:border-cream/15 text-charcoal dark:text-cream text-xs font-mono focus:border-olive dark:focus:border-sage focus:outline-none"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-3 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">Semester</label>
+              <label className="block text-[10px] font-mono uppercase tracking-wider text-charcoal dark:text-cream mb-1">Semester</label>
               <select
                 value={regSemester}
                 onChange={(e) => setRegSemester(Number(e.target.value))}
-                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-slate-100 text-xs focus:border-blue-500 focus:outline-none"
+                className="w-full px-3 py-2 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 dark:border-cream/15 text-charcoal dark:text-cream text-xs font-mono focus:border-olive dark:focus:border-sage focus:outline-none"
               >
                 {[1, 2, 3, 4, 5, 6, 7, 8].map((s) => (
                   <option key={s} value={s}>{s}th Sem</option>
@@ -260,11 +260,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, defaultTa
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">Section</label>
+              <label className="block text-[10px] font-mono uppercase tracking-wider text-charcoal dark:text-cream mb-1">Section</label>
               <select
                 value={regSection}
                 onChange={(e) => setRegSection(e.target.value)}
-                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-slate-100 text-xs focus:border-blue-500 focus:outline-none"
+                className="w-full px-3 py-2 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 dark:border-cream/15 text-charcoal dark:text-cream text-xs font-mono focus:border-olive dark:focus:border-sage focus:outline-none"
               >
                 <option value="A">Sec A</option>
                 <option value="B">Sec B</option>
@@ -272,13 +272,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, defaultTa
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">Mobile</label>
+              <label className="block text-[10px] font-mono uppercase tracking-wider text-charcoal dark:text-cream mb-1">Mobile</label>
               <input
                 type="tel"
                 value={regPhone}
                 onChange={(e) => setRegPhone(e.target.value)}
                 placeholder="9876543210"
-                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-slate-100 text-xs focus:border-blue-500 focus:outline-none"
+                className="w-full px-3 py-2 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 dark:border-cream/15 text-charcoal dark:text-cream text-xs font-mono focus:border-olive dark:focus:border-sage focus:outline-none"
               />
             </div>
           </div>
@@ -286,9 +286,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, defaultTa
           <button
             type="submit"
             disabled={loading}
-            className="w-full mt-2 py-2.5 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white rounded-xl text-sm font-semibold transition shadow-lg shadow-blue-600/25"
+            className="w-full mt-2 btn-editorial-solid"
           >
-            {loading ? 'Creating Account...' : 'Complete Student Registration'}
+            {loading ? 'Registering...' : 'Complete Scholar Enrolment'}
           </button>
         </form>
       )}

@@ -53,7 +53,7 @@ export interface CosmosEvent {
   id: string;
   title: string;
   slug: string;
-  category: 'Workshop' | 'Hackathon' | 'Seminar' | 'Technical Fest' | 'Contest' | 'Guest Lecture';
+  category: 'Workshop' | 'Hackathon' | 'Seminar' | 'Technical Fest' | 'Contest' | 'Guest Lecture' | 'Cultural' | 'Sports' | 'Technical';
   description: string;
   banner_url?: string;
   venue: string;
@@ -63,23 +63,37 @@ export interface CosmosEvent {
   max_capacity: number;
   current_count: number;
   eligible_branches: string; // JSON array string
-  eligible_semesters: string; // JSON array string
+  eligible_semesters: string | number[]; // JSON array string or array
   is_registration_open: number;
-  status: 'upcoming' | 'ongoing' | 'completed' | 'cancelled';
+  status: 'upcoming' | 'ongoing' | 'completed' | 'cancelled' | 'all';
   seats_remaining?: number;
   is_past_deadline?: boolean;
   is_full?: boolean;
+  proposed_by?: string;
+  proposed_by_name?: string;
+  approval_status?: 'pending' | 'approved' | 'rejected';
+  rejection_reason?: string;
+  event_date?: string;
+  registered_count?: number;
+  capacity?: number;
 }
+
+export type EventItem = CosmosEvent;
 
 export interface EventRegistration {
   id: string;
   event_id: string;
   event_title?: string;
   event_slug?: string;
+  event_description?: string;
+  event_category?: string;
+  event_date?: string;
   venue?: string;
   start_time?: string;
+  end_time?: string;
   registration_ref: string;
   student_name: string;
+  full_name?: string;
   usn: string;
   email: string;
   department: string;
@@ -87,6 +101,9 @@ export interface EventRegistration {
   section: string;
   phone: string;
   status: 'confirmed' | 'waitlisted' | 'cancelled' | 'attended';
+  attended?: number | boolean;
+  attended_at?: string | null;
+  verified_by?: string;
   created_at: string;
 }
 
@@ -107,4 +124,143 @@ export interface AdminStats {
   events: { total: number; upcoming: number };
   registrations: { total: number };
   users: { total: number };
+}
+
+export interface Badge {
+  id: string;
+  code: string;
+  title: string;
+  description: string;
+  icon: string;
+  category: string;
+  tier?: string;
+  earned_at?: string;
+  awarded_at?: string;
+  event_title?: string;
+  event_category?: string;
+}
+
+export interface Certificate {
+  id: string;
+  certificate_ref: string;
+  event_id: string;
+  user_id?: string;
+  recipient_name: string;
+  recipient_usn: string;
+  type: string;
+  certificate_type?: string;
+  title?: string;
+  position_title?: string;
+  description?: string;
+  issued_at?: string;
+  issue_date?: string;
+  issued_by?: string;
+  event_title?: string;
+  event_category?: string;
+  event_date?: string;
+}
+
+export interface Achievement {
+  id: string;
+  title: string;
+  category: string;
+  description: string;
+  student_name?: string;
+  recipient_name?: string;
+  usn?: string;
+  academic_year: string;
+  source_magazine_id?: string;
+  magazine_issue_id?: string;
+  source_event_id?: string;
+  image_url?: string;
+  magazine_title?: string;
+  event_title?: string;
+  created_at: string;
+}
+
+export interface NotificationItem {
+  id: string;
+  title: string;
+  message: string;
+  category: 'general' | 'event' | 'cultural' | 'sports' | 'magazine' | 'Technical' | 'Cultural' | 'Sports' | 'General';
+  target_audience?: string;
+  event_id?: string;
+  event_title?: string;
+  event_start?: string;
+  event_venue?: string;
+  created_at: string;
+}
+
+export interface EventCoordinator {
+  id: string;
+  role: string;
+  role_description?: string;
+  created_at: string;
+  user_id: string;
+  full_name: string;
+  email: string;
+  usn?: string;
+  department?: string;
+  phone?: string;
+}
+
+export interface ParticipationReport {
+  summary: {
+    total_registrations: number;
+    unique_students: number;
+    total_attended: number;
+    total_events: number;
+    overall_attendance_rate: number;
+    total_students?: number;
+    active_participants?: number;
+    total_badges_awarded?: number;
+    total_certificates_issued?: number;
+    attendance_rate?: number;
+  };
+  by_semester: Array<{
+    semester: number;
+    registrations: number;
+    attended: number;
+    student_count: number;
+  }>;
+  by_section: Array<{
+    section: string;
+    registrations: number;
+    attended: number;
+    student_count: number;
+  }>;
+  by_category: Array<{
+    category: string;
+    registrations: number;
+    attended: number;
+    student_count: number;
+  }>;
+  student_roster: Array<{
+    id?: string;
+    usn: string;
+    student_name: string;
+    full_name?: string;
+    department: string;
+    semester: number;
+    section: string;
+    total_registered: number;
+    events_registered?: number;
+    total_attended: number;
+    events_attended?: number;
+    certificates_count: number;
+    badges_count: number;
+  }>;
+  semester_breakdown?: Array<{
+    semester: number;
+    registrations: number;
+    attended: number;
+    students: number;
+  }>;
+  section_breakdown?: Array<{
+    section: string;
+    registrations: number;
+    attended: number;
+    students: number;
+  }>;
+  students?: Array<any>;
 }

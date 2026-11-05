@@ -196,3 +196,152 @@ adminRouter.put('/settings', requireRole('super_admin', 'admin'), async (c) => {
   const updatedSettings = db.prepare('SELECT key, value, description FROM platform_settings').all();
   return c.json({ message: 'Settings saved successfully', settings: updatedSettings });
 });
+
+// 5. CO-CURRICULAR PARTICIPATION & ACHIEVEMENTS REPORTS (Year-wise, Section-wise, Student-wise)
+adminRouter.get('/reports/participation', requireRole('super_admin', 'admin', 'faculty_coordinator'), async (c) => {
+  const db = getDb();
+  const semesterQuery = c.req.query('semester');
+  const sectionQuery = c.req.query('section');
+  const categoryQuery = c.req.query('category');
+  const searchQuery = c.req.query('search');
+  const format = c.req.query('format');
+
+  let filterSql = 'WHERE 1=1';
+  const filterParams: any[] = [];
+
+  if (semesterQuery && semesterQuery !== 'All') {
+    filterSql += ' AND r.semester = ?';
+    filterParams.push(Number(semesterQuery));
+  }
+
+  if (sectionQuery && sectionQuery !== 'All') {
+    filterSql += ' AND r.section = ?';
+    filterParams.push(sectionQuery.trim().toUpperCase());
+  }
+
+  if (categoryQuery && categoryQuery !== 'All') {
+    filterSql += ' AND e.category = ?';
+    filterParams.push(categoryQuery);
+  }
+
+  if (searchQuery && searchQuery.trim()) {
+    filterSql += ' AND (r.student_name LIKE ? OR r.usn LIKE ? OR e.title LIKE ?)';
+    const term = `%${searchQuery.trim()}%`;
+    filterParams.push(term, term, term);
+  }
+
+  // Summary Metrics
+  const summaryStmt = db.prepare(`
+    SELECT 
+      COUNT(r.id) as total_registrations,
+      COUNT(DISTINCT r.usn) as unique_students,
+      SUM(CASE WHEN r.attended = 1 THEN 1 ELSE 0 END) as total_attended,
+      COUNT(DISTINCT r.event_id) as total_events
+    FROM event_registrations r
+    JOIN events e ON r.event_id = e.id
+    ${filterSql}
+  `);
+  const summary = summaryStmt.get(...filterParams) as any;
+
+  // Breakdown by Semester (Year-wise: 1st yr: 1-2, 2nd yr: 3-4, 3rd yr: 5-6, 4th yr: 7-8)
+  const bySemester = db.prepare(`
+    SELECT 
+      r.semester,
+      COUNT(r.id) as registrations,
+      SUM(CASE WHEN r.attended = 1 THEN 1 ELSE 0 END) as attended,
+      COUNT(DISTINCT r.usn) as student_count
+    FROM event_registrations r
+    JOIN events e ON r.event_id = e.id
+    ${filterSql}
+    GROUP BY r.semester
+    ORDER BY r.semester ASC
+  `).all(...filterParams) as any[];
+
+  // Breakdown by Section
+  const bySection = db.prepare(`
+    SELECT 
+      r.section,
+      COUNT(r.id) as registrations,
+      SUM(CASE WHEN r.attended = 1 THEN 1 ELSE 0 END) as attended,
+      COUNT(DISTINCT r.usn) as student_count
+    FROM event_registrations r
+    JOIN events e ON r.event_id = e.id
+    ${filterSql}
+    GROUP BY r.section
+    ORDER BY r.section ASC
+  `).all(...filterParams) as any[];
+
+  // Breakdown by Event Category (Hackathon, Workshop, Cultural, Sports, etc.)
+  const byCategory = db.prepare(`
+    SELECT 
+      e.category,
+      COUNT(r.id) as registrations,
+      SUM(CASE WHEN r.attended = 1 THEN 1 ELSE 0 END) as attended,
+      COUNT(DISTINCT r.usn) as student_count
+    FROM event_registrations r
+    JOIN events e ON r.event_id = e.id
+    ${filterSql}
+    GROUP BY e.category
+    ORDER BY registrations DESC
+  `).all(...filterParams) as any[];
+
+  // Student-level Roster / Scorecard
+  const studentRoster = db.prepare(`
+    SELECT 
+      r.usn,
+      r.student_name,
+      r.department,
+      r.semester,
+      r.section,
+      COUNT(r.id) as total_registered,
+      SUM(CASE WHEN r.attended = 1 THEN 1 ELSE 0 END) as total_attended,
+      (SELECT COUNT(*) FROM certificates c WHERE c.recipient_usn = r.usn) as certificates_count,
+      (SELECT COUNT(*) FROM user_badges ub JOIN users u ON ub.user_id = u.id WHERE u.usn = r.usn) as badges_count
+    FROM event_registrations r
+    JOIN events e ON r.event_id = e.id
+    ${filterSql}
+    GROUP BY r.usn, r.student_name, r.department, r.semester, r.section
+    ORDER BY total_attended DESC, total_registered DESC
+  `).all(...filterParams) as any[];
+
+  // CSV Export support
+  if (format === 'csv') {
+    const headers = ['USN', 'Student Name', 'Department', 'Semester', 'Section', 'Events Registered', 'Events Attended', 'Attendance %', 'Certificates Earned', 'Badges Earned'];
+    const rows = studentRoster.map((s) => {
+      const rate = s.total_registered > 0 ? Math.round((s.total_attended / s.total_registered) * 100) : 0;
+      return [
+        `"${s.usn}"`,
+        `"${s.student_name.replace(/"/g, '""')}"`,
+        `"${s.department}"`,
+        s.semester,
+        `"${s.section}"`,
+        s.total_registered,
+        s.total_attended,
+        `"${rate}%"`,
+        s.certificates_count,
+        s.badges_count,
+      ].join(',');
+    });
+
+    const csvData = [headers.join(','), ...rows].join('\n');
+    c.header('Content-Type', 'text/csv; charset=utf-8');
+    c.header('Content-Disposition', 'attachment; filename="cocurricular_participation_report.csv"');
+    return c.text(csvData);
+  }
+
+  return c.json({
+    summary: {
+      total_registrations: summary?.total_registrations || 0,
+      unique_students: summary?.unique_students || 0,
+      total_attended: summary?.total_attended || 0,
+      total_events: summary?.total_events || 0,
+      overall_attendance_rate: summary?.total_registrations > 0
+        ? Math.round((summary.total_attended / summary.total_registrations) * 100)
+        : 0,
+    },
+    by_semester: bySemester,
+    by_section: bySection,
+    by_category: byCategory,
+    student_roster: studentRoster,
+  });
+});

@@ -3,38 +3,175 @@
 @tailwind utilities;
 
 @layer base {
+  :root {
+    --bg-canvas: #F5F2EB;
+    --bg-subtle: #EBE7DE;
+    --text-primary: #1A1A1A;
+    --text-secondary: #4A4C47;
+    --accent: #4A5D4E;
+    --rule: rgba(26, 26, 26, 0.12);
+  }
+
+  .dark {
+    --bg-canvas: #181D1A;
+    --bg-subtle: #1F2622;
+    --text-primary: #E6E3DC;
+    --text-secondary: #BCB8AC;
+    --accent: #8FA895;
+    --rule: rgba(230, 227, 220, 0.12);
+  }
+
   body {
-    background-color: #080c16;
-    color: #f1f5f9;
-    font-family: 'Inter', system-ui, sans-serif;
-  }
-
-  h1, h2, h3, h4, h5, h6 {
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
     font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1, h2, h3, h4, .font-serif, .font-display {
+    font-family: 'Playfair Display', Georgia, serif;
+    letter-spacing: -0.02em;
   }
 }
 
-/* Restrained celestial visual styling */
-.cosmic-gradient-text {
-  background: linear-gradient(135deg, #ffffff 0%, #93c5fd 50%, #3b82f6 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
+/* Editorial layout utilities (Anti-AI SaaS styling) */
+.editorial-panel {
+  background-color: #EBE7DE;
+  border-radius: 0px;
+}
+.dark .editorial-panel {
+  background-color: #1F2622;
 }
 
-.cosmic-card {
-  background: rgba(17, 24, 39, 0.7);
-  backdrop-filter: blur(12px);
-  border: 1px solid rgba(59, 130, 246, 0.15);
+/* Hairline borders - purely architectural dividers, not box enclosing cards */
+.editorial-rule {
+  border-color: rgba(26, 26, 26, 0.12);
+}
+.dark .editorial-rule {
+  border-color: rgba(230, 227, 220, 0.12);
+}
+
+/* Flat, architectural editorial buttons */
+.btn-editorial-solid {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1.75rem;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  background-color: #4A5D4E;
+  color: #F5F2EB;
+  border: 1px solid #4A5D4E;
+  border-radius: 0px;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  box-shadow: none;
+}
+.dark .btn-editorial-solid {
+  background-color: #8FA895;
+  color: #181D1A;
+  border-color: #8FA895;
+}
+.btn-editorial-solid:hover {
+  background-color: #38483B;
+  border-color: #38483B;
+  color: #FAF7F2;
+}
+.dark .btn-editorial-solid:hover {
+  background-color: #ADC4B2;
+  border-color: #ADC4B2;
+  color: #181D1A;
+}
+
+.btn-editorial-outline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1.75rem;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  background-color: transparent;
+  color: #1A1A1A;
+  border: 1px solid rgba(26, 26, 26, 0.3);
+  border-radius: 0px;
   transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
-
-.cosmic-card:hover {
-  border-color: rgba(96, 165, 250, 0.35);
-  box-shadow: 0 8px 30px rgba(30, 58, 138, 0.2);
+.dark .btn-editorial-outline {
+  color: #E6E3DC;
+  border-color: rgba(230, 227, 220, 0.3);
+}
+.btn-editorial-outline:hover {
+  background-color: rgba(26, 26, 26, 0.05);
+  border-color: #1A1A1A;
+}
+.dark .btn-editorial-outline:hover {
+  background-color: rgba(230, 227, 220, 0.05);
+  border-color: #E6E3DC;
 }
 
-.celestial-orbit {
-  border: 1px dashed rgba(96, 165, 250, 0.15);
-  border-radius: 50%;
-  pointer-events: none;
+/* Editorial Underlined Text Link */
+.link-editorial {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-family: 'Playfair Display', Georgia, serif;
+  font-style: italic;
+  font-size: 0.95rem;
+  color: #4A5D4E;
+  border-bottom: 1px solid #4A5D4E;
+  padding-bottom: 2px;
+  transition: all 0.15s ease-in-out;
+}
+.dark .link-editorial {
+  color: #8FA895;
+  border-color: #8FA895;
+}
+.link-editorial:hover {
+  opacity: 0.75;
+  transform: translateX(2px);
+}
+
+/* Remove legacy glow and rounded card rules */
+.cosmic-card {
+  background-color: #EBE7DE;
+  border: none;
+  box-shadow: none;
+  border-radius: 0px;
+}
+.dark .cosmic-card {
+  background-color: #1F2622;
+  border: none;
+  box-shadow: none;
+}
+.cosmic-gradient-text {
+  background: none;
+  -webkit-text-fill-color: initial;
+  color: #4A5D4E;
+}
+.dark .cosmic-gradient-text {
+  color: #8FA895;
+}
+
+/* Editorial Drop Cap */
+.drop-cap::first-letter {
+  float: left;
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: 3.75rem;
+  line-height: 0.8;
+  padding-top: 4px;
+  padding-right: 12px;
+  padding-bottom: 4px;
+  color: #4A5D4E;
+  font-weight: 700;
+}
+.dark .drop-cap::first-letter {
+  color: #8FA895;
 }

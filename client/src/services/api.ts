@@ -1,4 +1,18 @@
-import { User, MagazineIssue, Article, CosmosEvent, EventRegistration, AuditLog, AdminStats } from '../types';
+import {
+  User,
+  MagazineIssue,
+  Article,
+  CosmosEvent,
+  EventRegistration,
+  AuditLog,
+  AdminStats,
+  Badge,
+  Certificate,
+  Achievement,
+  NotificationItem,
+  EventCoordinator,
+  ParticipationReport,
+} from '../types';
 
 const API_BASE = '/api/v1';
 
@@ -206,6 +220,192 @@ class ApiService {
     return this.request<{ message: string; settings: any[] }>('/admin/settings', {
       method: 'PUT',
       body: JSON.stringify(settings),
+    });
+  }
+
+  // CO-CURRICULAR REPORTS
+  async getParticipationReport(params?: { academic_year?: string; semester?: string | number; section?: string; category?: string; search?: string }) {
+    const query = new URLSearchParams();
+    if (params?.academic_year && params.academic_year !== 'all') query.set('academic_year', params.academic_year);
+    if (params?.semester && params.semester !== 'All' && params.semester !== 'all') query.set('semester', String(params.semester));
+    if (params?.section && params.section !== 'All' && params.section !== 'all') query.set('section', params.section);
+    if (params?.category && params.category !== 'All' && params.category !== 'all') query.set('category', params.category);
+    if (params?.search) query.set('search', params.search);
+
+    const qs = query.toString() ? `?${query.toString()}` : '';
+    return this.request<ParticipationReport>(`/admin/reports/participation${qs}`);
+  }
+
+  getParticipationReportExportUrl(params?: { academic_year?: string; semester?: string | number; section?: string; category?: string; search?: string }): string {
+    const query = new URLSearchParams({ format: 'csv' });
+    if (params?.academic_year && params.academic_year !== 'all') query.set('academic_year', params.academic_year);
+    if (params?.semester && params.semester !== 'All' && params.semester !== 'all') query.set('semester', String(params.semester));
+    if (params?.section && params.section !== 'All' && params.section !== 'all') query.set('section', params.section);
+    if (params?.category && params.category !== 'All' && params.category !== 'all') query.set('category', params.category);
+    if (params?.search) query.set('search', params.search);
+    return `${API_BASE}/admin/reports/participation?${query.toString()}`;
+  }
+
+  // EVENT COORDINATORS & DELEGATION
+  async getEventCoordinators(eventId: string) {
+    return this.request<{ coordinators: EventCoordinator[] }>(`/events/${eventId}/coordinators`);
+  }
+
+  async assignEventCoordinator(eventId: string, payload: { user_id?: string; usn_or_email?: string; role?: string }) {
+    return this.request<{ message: string; coordinator: any }>(`/events/${eventId}/coordinators`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async addEventCoordinator(eventId: string, userId: string, roleDescription?: string) {
+    return this.assignEventCoordinator(eventId, { user_id: userId, role: roleDescription });
+  }
+
+  async removeEventCoordinator(eventId: string, userId: string) {
+    return this.request<{ message: string }>(`/events/${eventId}/coordinators/${userId}`, {
+      method: 'DELETE',
+    });
+  }
+
+  // EVENT PROPOSALS
+  async proposeEvent(payload: Partial<CosmosEvent>) {
+    return this.request<{ message: string; event: CosmosEvent }>('/events/propose', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async getPendingProposals() {
+    return this.request<{ proposals: any[] }>('/events/proposals/pending');
+  }
+
+  async reviewProposal(eventId: string, decision: 'approved' | 'rejected', reason?: string) {
+    return this.request<{ message: string }>(`/events/${eventId}/approval`, {
+      method: 'PATCH',
+      body: JSON.stringify({ decision, reason }),
+    });
+  }
+
+  async approveProposal(eventId: string) {
+    return this.reviewProposal(eventId, 'approved');
+  }
+
+  async rejectProposal(eventId: string, reason?: string) {
+    return this.reviewProposal(eventId, 'rejected', reason);
+  }
+
+  // ATTENDANCE & QUICK REGISTRATION
+  async markAttendance(registrationId: string, attended: boolean) {
+    return this.request<{ message: string; attended: number }>(`/registrations/${registrationId}/attendance`, {
+      method: 'PATCH',
+      body: JSON.stringify({ attended }),
+    });
+  }
+
+  async quickRegister(eventId: string) {
+    return this.request<{ message: string; registration?: EventRegistration; alreadyRegistered?: boolean }>(`/registrations/${eventId}/quick`, {
+      method: 'POST',
+    });
+  }
+
+  async registerForEventQuick(eventId: string) {
+    return this.quickRegister(eventId);
+  }
+
+  async getEventRegistrations(eventId: string) {
+    return this.getEventAttendees(eventId);
+  }
+
+  getAttendanceCsvExportUrl(eventId: string): string {
+    return this.getExportAttendeesUrl(eventId);
+  }
+
+  getAdminUsers() {
+    return this.getUsers();
+  }
+
+  // CERTIFICATES
+  async getPublicCertificate(ref: string) {
+    return this.request<{ verified: boolean; certificate: any }>(`/certificates/public/${ref}`);
+  }
+
+  async verifyPublicCertificate(ref: string) {
+    return this.getPublicCertificate(ref);
+  }
+
+  async getMyCertificates() {
+    return this.request<{ certificates: Certificate[] }>('/certificates/my');
+  }
+
+  async getEventCertificates(eventId: string) {
+    return this.request<{ certificates: Certificate[] }>(`/certificates/event/${eventId}`);
+  }
+
+  async issueCertificate(payload: {
+    event_id: string;
+    recipient_usn: string;
+    type?: string;
+    certificate_type?: string;
+    title?: string;
+    recipient_name?: string;
+    position_title?: string;
+    description?: string;
+  }) {
+    return this.request<{ message: string; certificate: Certificate }>('/certificates/issue', {
+      method: 'POST',
+      body: JSON.stringify({
+        ...payload,
+        type: payload.type || payload.certificate_type || 'participation',
+        title: payload.title || payload.position_title || 'Certificate of Participation',
+      }),
+    });
+  }
+
+  // ACHIEVEMENTS & HIGHLIGHTS
+  async getAchievements(params?: { academic_year?: string; category?: string }) {
+    const query = new URLSearchParams();
+    if (params?.academic_year && params.academic_year !== 'All') query.set('academic_year', params.academic_year);
+    if (params?.category && params.category !== 'All') query.set('category', params.category);
+
+    const qs = query.toString() ? `?${query.toString()}` : '';
+    return this.request<{ achievements: Achievement[] }>(`/achievements${qs}`);
+  }
+
+  async createAchievement(payload: Partial<Achievement>) {
+    return this.request<{ message: string; achievement: Achievement }>('/achievements', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  // BADGES
+  async getMyBadges() {
+    return this.request<{ badges: Badge[] }>('/badges/my');
+  }
+
+  async getAllBadges() {
+    return this.request<{ badges: Badge[] }>('/badges');
+  }
+
+  // NOTIFICATIONS & BROADCASTS
+  async getNotifications(category?: string) {
+    const query = new URLSearchParams();
+    if (category && category !== 'All') query.set('category', category);
+    const qs = query.toString() ? `?${query.toString()}` : '';
+    return this.request<{ notifications: NotificationItem[] }>(`/notifications${qs}`);
+  }
+
+  async broadcastNotification(payload: {
+    title: string;
+    message: string;
+    category: string;
+    target_audience?: string;
+    event_id?: string | null;
+  }) {
+    return this.request<{ message: string }>('/notifications/broadcast', {
+      method: 'POST',
+      body: JSON.stringify(payload),
     });
   }
 }

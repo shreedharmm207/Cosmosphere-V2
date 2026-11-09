@@ -12,8 +12,10 @@
     "dev:server": "npm run dev --prefix server",
     "dev:client": "npm run dev --prefix client",
     "build:server": "npm run build --prefix server",
+    "build:fallback": "node scripts/generate-fallback.mjs",
     "build:client": "npm run build --prefix client",
-    "build": "npm run build:server && npm run build:client",
+    "build": "npm run build:server && node scripts/generate-fallback.mjs && npm run build:client",
+    "sync:gdrive": "node scripts/sync-google-drive.mjs",
     "test": "npm run test --prefix server",
     "db:migrate": "npm run db:migrate --prefix server",
     "db:seed": "npm run db:seed --prefix server",
@@ -29,5 +31,9 @@
     "college-platform"
   ],
   "author": "JNNCE CSE Department",
-  "license": "UNLICENSED"
+  "license": "UNLICENSED",
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.1162.0",
+    "pdfjs-dist": "^6.5.438"
+  }
 }

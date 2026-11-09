@@ -105,7 +105,7 @@ export const LandingPage: React.FC = () => {
                 className="btn-editorial-outline flex items-center gap-2"
               >
                 <LogIn className="w-3.5 h-3.5" />
-                <span>Portal Sign In</span>
+                <span>Department Portal Sign In</span>
               </Link>
               <Link
                 to="/events"

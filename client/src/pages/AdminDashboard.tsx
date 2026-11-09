@@ -10,6 +10,7 @@ import {
   User,
   AuditLog,
   ParticipationReport,
+  FacultyMember,
 } from '../types';
 import {
   Shield,
@@ -22,11 +23,21 @@ import {
   Filter,
   BarChart3,
   Users,
+  Lock,
+  UserPlus,
+  RefreshCw,
+  Edit3,
+  Layers,
+  ArrowUpRight,
+  GraduationCap,
+  Save,
+  Upload,
 } from 'lucide-react';
+import { UPLOAD_LIMITS, validateFileSize } from '../utils/uploadLimits';
 
 export const AdminDashboard: React.FC = () => {
   const { user, canAccessAdmin, hasRole } = useAuth();
-  const [activeTab, setActiveTab] = useState<'overview' | 'reports' | 'issues' | 'articles' | 'events' | 'roles' | 'audit'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'faculty' | 'students' | 'reports' | 'issues' | 'articles' | 'events' | 'roles' | 'audit'>('overview');
 
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [issues, setIssues] = useState<MagazineIssue[]>([]);
@@ -64,6 +75,59 @@ export const AdminDashboard: React.FC = () => {
   const [eventTitle, setEventTitle] = useState('');
   const [eventSlug, setEventSlug] = useState('');
   const [eventCategory, setEventCategory] = useState<'Workshop' | 'Hackathon' | 'Seminar' | 'Contest'>('Workshop');
+  const [eventIsPaid, setEventIsPaid] = useState(false);
+  const [eventFeeRupees, setEventFeeRupees] = useState(50);
+  const [eventUpiId, setEventUpiId] = useState('coordinator.cosmos@okaxis');
+  const [eventUpiName, setEventUpiName] = useState('COSMOS Coordinator');
+
+  // HOD Profile State
+  const [hodName, setHodName] = useState(user?.full_name || 'Dr. Jalesh Kumar');
+  const [hodPhone, setHodPhone] = useState(user?.phone || '08182-276707');
+  const [hodBio, setHodBio] = useState(user?.bio || 'Professor & Head, Department of Computer Science & Engineering, JNNCE, Shivamogga.');
+  const [hodSaving, setHodSaving] = useState(false);
+  const [hodFeedback, setHodFeedback] = useState<string | null>(null);
+
+  // Faculty Management State
+  const [facultyList, setFacultyList] = useState<any[]>([]);
+  const [showAddFacultyModal, setShowAddFacultyModal] = useState(false);
+  const [newFacName, setNewFacName] = useState('');
+  const [newFacEmail, setNewFacEmail] = useState('');
+  const [newFacRole, setNewFacRole] = useState<'faculty' | 'faculty_coordinator'>('faculty');
+  const [newFacPhone, setNewFacPhone] = useState('');
+  const [newFacBio, setNewFacBio] = useState('');
+  const [facultyLoading, setFacultyLoading] = useState(false);
+
+  // Bulk Student Upload & Promotion State
+  const [bulkCsvText, setBulkCsvText] = useState('');
+  const [bulkOverwrite, setBulkOverwrite] = useState(false);
+  const [bulkLoading, setBulkLoading] = useState(false);
+  const [bulkSummary, setBulkSummary] = useState<any | null>(null);
+
+  // Section Promotion
+  const [promoteFromSem, setPromoteFromSem] = useState(4);
+  const [promoteFromSec, setPromoteFromSec] = useState('A');
+  const [promoteToSem, setPromoteToSem] = useState(5);
+  const [promoteToSec, setPromoteToSec] = useState('A');
+  const [promoteLoading, setPromoteLoading] = useState(false);
+  const [promoteResult, setPromoteResult] = useState<string | null>(null);
+
+  // Single Student Search & Edit
+  const [studentSearchQuery, setStudentSearchQuery] = useState('');
+  const [selectedStudentForEdit, setSelectedStudentForEdit] = useState<any | null>(null);
+  const [editStudentName, setEditStudentName] = useState('');
+  const [editStudentUsn, setEditStudentUsn] = useState('');
+  const [editStudentSem, setEditStudentSem] = useState(6);
+  const [editStudentSec, setEditStudentSec] = useState('A');
+  const [editStudentPhone, setEditStudentPhone] = useState('');
+  const [editStudentBio, setEditStudentBio] = useState('');
+  const [studentSaving, setStudentSaving] = useState(false);
+
+  // Reset Student Email Modal
+  const [showResetEmailModal, setShowResetEmailModal] = useState(false);
+  const [resetTargetStudent, setResetTargetStudent] = useState<any | null>(null);
+  const [newStudentEmail, setNewStudentEmail] = useState('');
+  const [resetEmailReason, setResetEmailReason] = useState('');
+  const [resetEmailLoading, setResetEmailLoading] = useState(false);
   const [eventDesc, setEventDesc] = useState('');
   const [eventVenue, setEventVenue] = useState('CSE Seminar Hall');
   const [eventStart, setEventStart] = useState('2026-12-05T09:30');
@@ -87,17 +151,195 @@ export const AdminDashboard: React.FC = () => {
       setEvents(eRes.events);
 
       if (hasRole('super_admin', 'admin')) {
-        const [uRes, audRes] = await Promise.all([
+        const [uRes, audRes, facRes] = await Promise.all([
           api.getUsers().catch(() => ({ users: [], availableRoles: [] })),
           api.getAuditLogs().catch(() => ({ auditLogs: [] })),
+          api.getFacultyList().catch(() => ({ faculty: [] })),
         ]);
         setUsersList(uRes.users);
         setAuditLogs(audRes.auditLogs);
+        setFacultyList(facRes.faculty);
       }
     } catch (err) {
       console.error('Failed to load admin data:', err);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const loadFaculty = async () => {
+    setFacultyLoading(true);
+    try {
+      const res = await api.getFacultyList();
+      setFacultyList(res.faculty);
+    } catch (err) {
+      console.error('Failed to load faculty:', err);
+    } finally {
+      setFacultyLoading(false);
+    }
+  };
+
+  const handleUpdateHodProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setHodSaving(true);
+    setHodFeedback(null);
+    try {
+      const res = await api.updateHodProfile({
+        full_name: hodName.trim(),
+        phone: hodPhone.trim(),
+        bio: hodBio.trim(),
+      });
+      setHodFeedback(res.message);
+    } catch (err: any) {
+      alert(err.message || 'Failed to update HOD profile');
+    } finally {
+      setHodSaving(false);
+    }
+  };
+
+  const handleAddFaculty = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      await api.addFacultyMember({
+        full_name: newFacName.trim(),
+        email: newFacEmail.trim(),
+        role: newFacRole,
+        phone: newFacPhone.trim() || undefined,
+        bio: newFacBio.trim() || undefined,
+      });
+      setShowAddFacultyModal(false);
+      setNewFacName('');
+      setNewFacEmail('');
+      setNewFacPhone('');
+      setNewFacBio('');
+      await loadFaculty();
+      await loadAll();
+    } catch (err: any) {
+      alert(err.message || 'Failed to register faculty member');
+    }
+  };
+
+  const handleToggleFacultyRole = async (fId: string, currentRole: string) => {
+    const nextRole = currentRole === 'faculty_coordinator' ? 'faculty' : 'faculty_coordinator';
+    try {
+      await api.updateFacultyRole(fId, nextRole);
+      await loadFaculty();
+      await loadAll();
+    } catch (err: any) {
+      alert(err.message || 'Failed to update faculty role');
+    }
+  };
+
+  const handleBulkUpload = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBulkLoading(true);
+    setBulkSummary(null);
+    try {
+      // Parse CSV lines
+      const lines = bulkCsvText.trim().split('\n');
+      const students: any[] = [];
+      for (const line of lines) {
+        if (!line.trim() || line.startsWith('name,') || line.startsWith('Name,')) continue;
+        const parts = line.split(',').map((p) => p.trim());
+        if (parts.length >= 4) {
+          students.push({
+            full_name: parts[0],
+            usn: parts[1].toUpperCase(),
+            semester: Number(parts[2]),
+            section: parts[3].toUpperCase(),
+            phone: parts[4] || undefined,
+            email: parts[5] || undefined,
+            bio: parts[6] || undefined,
+          });
+        }
+      }
+
+      if (students.length === 0) {
+        alert('No valid student rows found. Expected format: Full Name, USN, Semester, Section, Phone (optional), Email (optional)');
+        setBulkLoading(false);
+        return;
+      }
+
+      const res = await api.bulkUploadStudents({
+        students,
+        overwrite: bulkOverwrite,
+      });
+      setBulkSummary(res.summary);
+      setBulkCsvText('');
+      await loadAll();
+    } catch (err: any) {
+      alert(err.message || 'Bulk upload failed');
+    } finally {
+      setBulkLoading(false);
+    }
+  };
+
+  const handlePromoteSection = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (promoteFromSem === promoteToSem && promoteFromSec === promoteToSec) {
+      alert('Source and target semester/section cannot be identical.');
+      return;
+    }
+    if (!confirm(`Are you sure you want to promote ALL students of Semester ${promoteFromSem} Section ${promoteFromSec} to Semester ${promoteToSem} Section ${promoteToSec}?`)) {
+      return;
+    }
+    setPromoteLoading(true);
+    setPromoteResult(null);
+    try {
+      const res = await api.promoteSection({
+        from_semester: Number(promoteFromSem),
+        from_section: promoteFromSec,
+        to_semester: Number(promoteToSem),
+        to_section: promoteToSec,
+      });
+      setPromoteResult(res.message);
+      await loadAll();
+    } catch (err: any) {
+      alert(err.message || 'Section promotion failed');
+    } finally {
+      setPromoteLoading(false);
+    }
+  };
+
+  const handleUpdateStudent = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedStudentForEdit) return;
+    setStudentSaving(true);
+    try {
+      await api.updateStudent(selectedStudentForEdit.id, {
+        full_name: editStudentName.trim(),
+        usn: editStudentUsn.trim().toUpperCase(),
+        semester: Number(editStudentSem),
+        section: editStudentSec.toUpperCase(),
+        phone: editStudentPhone.trim(),
+        bio: editStudentBio.trim(),
+      });
+      alert('Student record updated successfully.');
+      setSelectedStudentForEdit(null);
+      await loadAll();
+    } catch (err: any) {
+      alert(err.message || 'Failed to update student');
+    } finally {
+      setStudentSaving(false);
+    }
+  };
+
+  const handleResetStudentEmail = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!resetTargetStudent) return;
+    setResetEmailLoading(true);
+    try {
+      await api.resetStudentEmail(resetTargetStudent.id, newStudentEmail.trim().toLowerCase(), resetEmailReason.trim());
+      alert(`Student email updated to ${newStudentEmail}.`);
+      setShowResetEmailModal(false);
+      setNewStudentEmail('');
+      setResetEmailReason('');
+      setResetTargetStudent(null);
+      await loadAll();
+    } catch (err: any) {
+      alert(err.message || 'Failed to reset student email');
+    } finally {
+      setResetEmailLoading(false);
     }
   };
 
@@ -191,6 +433,10 @@ export const AdminDashboard: React.FC = () => {
         max_capacity: Number(eventCapacity),
         is_registration_open: 1,
         status: 'upcoming',
+        is_paid: eventIsPaid,
+        fee_amount: eventIsPaid ? Math.round(eventFeeRupees * 100) : 0,
+        coordinator_upi_id: eventIsPaid ? eventUpiId.trim() : null,
+        coordinator_upi_name: eventIsPaid ? eventUpiName.trim() : null,
       });
       setShowNewEventModal(false);
       await loadAll();
@@ -258,6 +504,26 @@ export const AdminDashboard: React.FC = () => {
             }`}
           >
             Overview
+          </button>
+          <button
+            onClick={() => { setActiveTab('faculty'); setSelectedEventId(null); }}
+            className={`px-3 py-1.5 text-xs font-mono uppercase tracking-wider transition ${
+              activeTab === 'faculty'
+                ? 'bg-olive text-canvas dark:bg-sage dark:text-obsidian font-bold'
+                : 'text-charcoal-subtle dark:text-cream-subtle hover:text-charcoal dark:hover:text-cream'
+            }`}
+          >
+            Faculty & Coordinators ({facultyList.length})
+          </button>
+          <button
+            onClick={() => { setActiveTab('students'); setSelectedEventId(null); }}
+            className={`px-3 py-1.5 text-xs font-mono uppercase tracking-wider transition ${
+              activeTab === 'students'
+                ? 'bg-olive text-canvas dark:bg-sage dark:text-obsidian font-bold'
+                : 'text-charcoal-subtle dark:text-cream-subtle hover:text-charcoal dark:hover:text-cream'
+            }`}
+          >
+            Students & Sections
           </button>
           <button
             onClick={() => { setActiveTab('reports'); setSelectedEventId(null); }}
@@ -638,6 +904,99 @@ export const AdminDashboard: React.FC = () => {
             </div>
           </div>
 
+          {/* HOD PROFILE & DEPARTMENT DIRECTORATE CARD */}
+          <div className="bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 dark:border-cream/15 p-8 space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b editorial-rule pb-4">
+              <div>
+                <div className="flex items-center gap-2 text-[10px] font-mono text-olive dark:text-sage font-bold uppercase tracking-editorial">
+                  <Lock className="w-3.5 h-3.5" />
+                  <span>Head of Department Directorate Profile</span>
+                </div>
+                <h3 className="font-serif text-2xl font-bold text-charcoal dark:text-cream mt-1">
+                  Department Head Credentials & Message
+                </h3>
+              </div>
+              <span className="text-[11px] font-mono px-2.5 py-1 bg-charcoal/10 dark:bg-cream/10 border border-charcoal/15 text-charcoal dark:text-cream">
+                Designation: Professor & HoD, CSE
+              </span>
+            </div>
+
+            <form onSubmit={handleUpdateHodProfile} className="space-y-5">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                  <label className="block text-xs font-mono uppercase tracking-wider text-charcoal dark:text-cream mb-1 font-bold">
+                    Official HOD Institutional Email (Fixed)
+                  </label>
+                  <div className="flex items-center gap-2 p-3 bg-charcoal/5 dark:bg-cream/5 border border-charcoal/20 dark:border-cream/20 text-charcoal dark:text-cream font-mono text-xs">
+                    <Lock className="w-4 h-4 text-olive dark:text-sage flex-shrink-0" />
+                    <span className="font-bold">hod.cse@jnnce.ac.in</span>
+                    <span className="ml-auto text-[10px] text-charcoal/50 dark:text-cream/50">(Immutable Institutional Address)</span>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-mono uppercase tracking-wider text-charcoal dark:text-cream mb-1 font-bold">
+                    HOD Full Name (Editable)
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={hodName}
+                    onChange={(e) => setHodName(e.target.value)}
+                    placeholder="Dr. Jalesh Kumar"
+                    className="w-full px-4 py-2.5 bg-canvas dark:bg-obsidian border border-charcoal/20 dark:border-cream/20 text-charcoal dark:text-cream text-xs font-mono focus:border-olive dark:focus:border-sage focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                  <label className="block text-xs font-mono uppercase tracking-wider text-charcoal dark:text-cream mb-1 font-bold">
+                    Official Directorate Phone / Intercom
+                  </label>
+                  <input
+                    type="tel"
+                    value={hodPhone}
+                    onChange={(e) => setHodPhone(e.target.value)}
+                    placeholder="08182-276707"
+                    className="w-full px-4 py-2.5 bg-canvas dark:bg-obsidian border border-charcoal/20 dark:border-cream/20 text-charcoal dark:text-cream text-xs font-mono focus:border-olive dark:focus:border-sage focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-mono uppercase tracking-wider text-charcoal dark:text-cream mb-1 font-bold">
+                    Academic Mission & Bio
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={hodBio}
+                    onChange={(e) => setHodBio(e.target.value)}
+                    placeholder="Professor & Head, Department of Computer Science & Engineering..."
+                    className="w-full px-4 py-2 bg-canvas dark:bg-obsidian border border-charcoal/20 dark:border-cream/20 text-charcoal dark:text-cream text-xs font-mono focus:border-olive dark:focus:border-sage focus:outline-none resize-none"
+                  />
+                </div>
+              </div>
+
+              {hodFeedback && (
+                <div className="p-3 bg-emerald-950/20 border border-emerald-500/30 text-emerald-800 dark:text-emerald-300 text-xs font-mono flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                  <span>{hodFeedback}</span>
+                </div>
+              )}
+
+              <div className="flex justify-end pt-2">
+                <button
+                  type="submit"
+                  disabled={hodSaving}
+                  className="btn-editorial-solid text-xs py-2 px-5 flex items-center gap-2"
+                >
+                  <Save className="w-4 h-4" />
+                  <span>{hodSaving ? 'Updating Directorate Records...' : 'Save HOD Profile Details'}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+
           <div className="bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 dark:border-cream/15 p-8 space-y-4">
             <h3 className="font-serif text-xl font-bold text-charcoal dark:text-cream flex items-center gap-2">
               <Shield className="w-5 h-5 text-olive dark:text-sage" />
@@ -658,6 +1017,650 @@ export const AdminDashboard: React.FC = () => {
               </div>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* TAB: FACULTY HIERARCHY & COORDINATOR DELEGATION */}
+      {activeTab === 'faculty' && (
+        <div className="space-y-8 animate-fadeIn">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b editorial-rule pb-4">
+            <div>
+              <div className="flex items-center gap-2 text-[10px] font-mono text-olive dark:text-sage font-bold uppercase tracking-editorial">
+                <Users className="w-3.5 h-3.5" />
+                <span>Departmental Faculty Governance</span>
+              </div>
+              <h2 className="font-serif text-2xl font-bold text-charcoal dark:text-cream mt-1">
+                Faculty Members & COSMOS Forum Coordinators
+              </h2>
+              <p className="text-xs font-mono text-charcoal-subtle dark:text-cream-subtle mt-0.5">
+                The HOD assigns faculty members and designates COSMOS Forum Coordinators who have authority to manage events, delegate student coordinators, and review reports.
+              </p>
+            </div>
+            <button
+              onClick={() => setShowAddFacultyModal(true)}
+              className="btn-editorial-solid text-xs py-2 px-4 flex items-center gap-1.5"
+            >
+              <UserPlus className="w-4 h-4" />
+              <span>Add Faculty Member</span>
+            </button>
+          </div>
+
+          <div className="border border-charcoal/15 dark:border-cream/15 overflow-x-auto bg-canvas-subtle dark:bg-obsidian-subtle">
+            <table className="w-full text-left text-xs font-mono text-charcoal dark:text-cream">
+              <thead className="bg-canvas dark:bg-obsidian border-b editorial-rule text-[10px] uppercase font-bold text-charcoal-subtle dark:text-cream-subtle">
+                <tr>
+                  <th className="p-4">Faculty Name</th>
+                  <th className="p-4">Institutional Email</th>
+                  <th className="p-4">Role Access</th>
+                  <th className="p-4">Department / Phone</th>
+                  <th className="p-4 text-right">Role Governance</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y editorial-rule">
+                {facultyList.map((f) => {
+                  const isCoord = f.roles?.includes('faculty_coordinator');
+                  const isHod = f.email === 'hod.cse@jnnce.ac.in';
+                  return (
+                    <tr key={f.id} className="hover:bg-charcoal/5 dark:hover:bg-cream/5">
+                      <td className="p-4">
+                        <span className="font-bold font-sans text-sm block">{f.full_name}</span>
+                        {f.bio && <span className="text-[10px] text-charcoal/60 dark:text-cream/60 line-clamp-1">{f.bio}</span>}
+                      </td>
+                      <td className="p-4 text-charcoal-subtle dark:text-cream-subtle">{f.email}</td>
+                      <td className="p-4">
+                        <span
+                          className={`px-2 py-0.5 text-[9px] uppercase font-bold border ${
+                            isHod
+                              ? 'bg-purple-950/20 text-purple-700 dark:text-purple-300 border-purple-500/30'
+                              : isCoord
+                              ? 'bg-olive/20 text-olive dark:text-sage border-olive/30'
+                              : 'bg-canvas dark:bg-obsidian border-charcoal/15 text-charcoal/70 dark:text-cream/70'
+                          }`}
+                        >
+                          {isHod ? 'Head of Department' : isCoord ? '★ COSMOS Coordinator' : 'General Faculty'}
+                        </span>
+                      </td>
+                      <td className="p-4 text-charcoal-subtle dark:text-cream-subtle">
+                        {f.department || 'CSE'} {f.phone ? `• ${f.phone}` : ''}
+                      </td>
+                      <td className="p-4 text-right">
+                        {isHod ? (
+                          <span className="text-[10px] text-charcoal/40 italic">Principal Authority</span>
+                        ) : (
+                          <button
+                            onClick={() => handleToggleFacultyRole(f.id, isCoord ? 'faculty_coordinator' : 'faculty')}
+                            className={`px-2.5 py-1 text-[10px] font-mono uppercase tracking-wider transition border ${
+                              isCoord
+                                ? 'bg-amber-950/20 text-amber-700 dark:text-amber-400 border-amber-500/30 hover:bg-amber-950/40'
+                                : 'bg-olive text-canvas dark:bg-sage dark:text-obsidian border-olive dark:border-sage font-bold'
+                            }`}
+                          >
+                            {isCoord ? 'Revoke Coordinator' : 'Assign COSMOS Coordinator'}
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Add Faculty Modal */}
+          {showAddFacultyModal && (
+            <div className="fixed inset-0 bg-charcoal/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+              <div className="bg-canvas dark:bg-obsidian border border-charcoal/20 dark:border-cream/20 max-w-md w-full p-6 space-y-4 shadow-xl">
+                <div className="flex items-center justify-between border-b editorial-rule pb-3">
+                  <h3 className="font-serif font-bold text-lg text-charcoal dark:text-cream">Register Faculty Member</h3>
+                  <button onClick={() => setShowAddFacultyModal(false)} className="text-charcoal/50 hover:text-charcoal">✕</button>
+                </div>
+                <form onSubmit={handleAddFaculty} className="space-y-4">
+                  <div>
+                    <label className="block text-xs font-mono uppercase text-charcoal dark:text-cream mb-1 font-bold">Faculty Full Name</label>
+                    <input
+                      type="text"
+                      required
+                      value={newFacName}
+                      onChange={(e) => setNewFacName(e.target.value)}
+                      placeholder="e.g. Dr. Ganavi S M"
+                      className="w-full px-3 py-2 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/20 text-xs font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-mono uppercase text-charcoal dark:text-cream mb-1 font-bold">Institutional Email</label>
+                    <input
+                      type="email"
+                      required
+                      value={newFacEmail}
+                      onChange={(e) => setNewFacEmail(e.target.value)}
+                      placeholder="e.g. ganavi.sm@jnnce.ac.in"
+                      className="w-full px-3 py-2 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/20 text-xs font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-mono uppercase text-charcoal dark:text-cream mb-1 font-bold">Assigned Role</label>
+                    <select
+                      value={newFacRole}
+                      onChange={(e: any) => setNewFacRole(e.target.value)}
+                      className="w-full px-3 py-2 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/20 text-xs font-mono"
+                    >
+                      <option value="faculty">General Faculty (Attendance verification, student reports)</option>
+                      <option value="faculty_coordinator">COSMOS Coordinator (Event approvals, USN delegations, student management)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-mono uppercase text-charcoal dark:text-cream mb-1 font-bold">Phone Number</label>
+                    <input
+                      type="tel"
+                      value={newFacPhone}
+                      onChange={(e) => setNewFacPhone(e.target.value)}
+                      placeholder="e.g. 9448123456"
+                      className="w-full px-3 py-2 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/20 text-xs font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-mono uppercase text-charcoal dark:text-cream mb-1 font-bold">Academic Bio & Designation</label>
+                    <textarea
+                      rows={2}
+                      value={newFacBio}
+                      onChange={(e) => setNewFacBio(e.target.value)}
+                      placeholder="Assoc. Professor in CSE..."
+                      className="w-full px-3 py-2 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/20 text-xs font-mono resize-none"
+                    />
+                  </div>
+                  <div className="flex justify-end gap-2 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowAddFacultyModal(false)}
+                      className="px-3 py-1.5 text-xs font-mono uppercase border border-charcoal/20"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      className="btn-editorial-solid text-xs py-1.5 px-4"
+                    >
+                      Add Faculty
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* TAB: STUDENTS & SECTIONS MANAGEMENT */}
+      {activeTab === 'students' && (
+        <div className="space-y-12 animate-fadeIn">
+          {/* Section 1: Promotion Tool */}
+          <div className="bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 dark:border-cream/15 p-8 space-y-6">
+            <div className="border-b editorial-rule pb-4">
+              <div className="flex items-center gap-2 text-[10px] font-mono text-olive dark:text-sage font-bold uppercase tracking-editorial">
+                <GraduationCap className="w-3.5 h-3.5" />
+                <span>Academic Progression Engine</span>
+              </div>
+              <h3 className="font-serif text-2xl font-bold text-charcoal dark:text-cream mt-1">
+                Section-Wise Semester Promotion
+              </h3>
+              <p className="text-xs font-mono text-charcoal-subtle dark:text-cream-subtle mt-0.5">
+                CSE Department consists of 8 semesters (4 years) with Sections A, B, C, D in each semester. When a cohort advances to the successive semester, promote the entire section in a single atomic transaction.
+              </p>
+            </div>
+
+            <form onSubmit={handlePromoteSection} className="space-y-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
+                <div className="p-4 bg-canvas dark:bg-obsidian border border-charcoal/15 dark:border-cream/15 space-y-3">
+                  <span className="text-[10px] font-mono uppercase tracking-wider text-charcoal-subtle dark:text-cream-subtle font-bold block">
+                    Source Cohort (Current Status)
+                  </span>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="text-[10px] font-mono uppercase text-charcoal/60 dark:text-cream/60">Semester</label>
+                      <select
+                        value={promoteFromSem}
+                        onChange={(e) => setPromoteFromSem(Number(e.target.value))}
+                        className="w-full px-3 py-2 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/20 text-xs font-mono"
+                      >
+                        {[1, 2, 3, 4, 5, 6, 7].map((s) => (
+                          <option key={s} value={s}>Semester {s}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="text-[10px] font-mono uppercase text-charcoal/60 dark:text-cream/60">Section</label>
+                      <select
+                        value={promoteFromSec}
+                        onChange={(e) => setPromoteFromSec(e.target.value)}
+                        className="w-full px-3 py-2 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/20 text-xs font-mono"
+                      >
+                        {['A', 'B', 'C', 'D'].map((sec) => (
+                          <option key={sec} value={sec}>Section {sec}</option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="p-4 bg-canvas dark:bg-obsidian border border-charcoal/15 dark:border-cream/15 space-y-3">
+                  <span className="text-[10px] font-mono uppercase tracking-wider text-olive dark:text-sage font-bold block">
+                    Promoted Target Status
+                  </span>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="text-[10px] font-mono uppercase text-charcoal/60 dark:text-cream/60">New Semester</label>
+                      <select
+                        value={promoteToSem}
+                        onChange={(e) => setPromoteToSem(Number(e.target.value))}
+                        className="w-full px-3 py-2 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/20 text-xs font-mono"
+                      >
+                        {[2, 3, 4, 5, 6, 7, 8].map((s) => (
+                          <option key={s} value={s}>Semester {s}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="text-[10px] font-mono uppercase text-charcoal/60 dark:text-cream/60">New Section</label>
+                      <select
+                        value={promoteToSec}
+                        onChange={(e) => setPromoteToSec(e.target.value)}
+                        className="w-full px-3 py-2 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/20 text-xs font-mono"
+                      >
+                        {['A', 'B', 'C', 'D'].map((sec) => (
+                          <option key={sec} value={sec}>Section {sec}</option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {promoteResult && (
+                <div className="p-3 bg-emerald-950/20 border border-emerald-500/30 text-emerald-800 dark:text-emerald-300 text-xs font-mono flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                  <span>{promoteResult}</span>
+                </div>
+              )}
+
+              <div className="flex justify-end">
+                <button
+                  type="submit"
+                  disabled={promoteLoading}
+                  className="btn-editorial-solid text-xs py-2 px-5 flex items-center gap-2"
+                >
+                  <ArrowUpRight className="w-4 h-4" />
+                  <span>{promoteLoading ? 'Executing Promotion...' : `Promote All Students of Sem ${promoteFromSem}${promoteFromSec} → Sem ${promoteToSem}${promoteToSec}`}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+
+          {/* Section 2: Bulk CSV/Excel Ingestion */}
+          <div className="bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 dark:border-cream/15 p-8 space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b editorial-rule pb-4">
+              <div>
+                <div className="flex items-center gap-2 text-[10px] font-mono text-olive dark:text-sage font-bold uppercase tracking-editorial">
+                  <FileSpreadsheet className="w-3.5 h-3.5" />
+                  <span>Bulk Roll Ingestion (Section-Wise)</span>
+                </div>
+                <h3 className="font-serif text-2xl font-bold text-charcoal dark:text-cream mt-1">
+                  Upload Student Roster via Spreadsheet / CSV
+                </h3>
+                <p className="text-xs font-mono text-charcoal-subtle dark:text-cream-subtle mt-0.5">
+                  Format: Full Name, USN, Semester, Section, Phone (optional), Email (optional), Bio (optional)
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                <label className="btn-editorial-outline text-[11px] py-1 px-3 flex items-center gap-1.5 cursor-pointer">
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>Import .CSV / Excel Export</span>
+                  <input
+                    type="file"
+                    accept={UPLOAD_LIMITS.BULK_ROSTER.accept}
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) {
+                        const check = validateFileSize(file, 'BULK_ROSTER');
+                        if (!check.valid) {
+                          alert(check.error);
+                          return;
+                        }
+                        const reader = new FileReader();
+                        reader.onload = (event) => {
+                          const text = event.target?.result as string;
+                          setBulkCsvText(text);
+                        };
+                        reader.readAsText(file);
+                      }
+                    }}
+                  />
+                </label>
+                <span className="text-[10px] font-mono text-charcoal-subtle dark:text-cream-subtle">
+                  Max 5 MB • ~5,000 students
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBulkCsvText(`Full Name, USN, Semester, Section, Phone, Email, Bio
+Pooja Sharma, 4JN24CS115, 4, B, 9845012399, pooja.s@jnnce.ac.in, Machine learning enthusiast
+Ravi Kumar, 4JN23CS121, 6, C, 9845012388, ravi.k@jnnce.ac.in, Cloud architect`);
+                  }}
+                  className="text-[10px] font-mono text-olive dark:text-sage underline hover:opacity-80"
+                >
+                  Insert Sample Data
+                </button>
+              </div>
+            </div>
+
+            <form onSubmit={handleBulkUpload} className="space-y-4">
+              <textarea
+                rows={6}
+                required
+                value={bulkCsvText}
+                onChange={(e) => setBulkCsvText(e.target.value)}
+                placeholder="Adarsh G Shet, 4JN23CS005, 6, A, 9845011001, adarsh.shet@jnnce.ac.in, AI & agents enthusiast
+Reethu S, 4JN23CS120, 6, A, 9845022001, reethu.s@jnnce.ac.in, Data structures lead"
+                className="w-full p-4 bg-canvas dark:bg-obsidian border border-charcoal/20 dark:border-cream/20 text-charcoal dark:text-cream text-xs font-mono focus:border-olive dark:focus:border-sage focus:outline-none"
+              />
+
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <label className="flex items-center gap-2 text-xs font-mono text-charcoal dark:text-cream cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={bulkOverwrite}
+                    onChange={(e) => setBulkOverwrite(e.target.checked)}
+                    className="accent-olive dark:accent-sage"
+                  />
+                  <span>Overwrite existing records if USN already exists</span>
+                </label>
+
+                <button
+                  type="submit"
+                  disabled={bulkLoading}
+                  className="btn-editorial-solid text-xs py-2 px-5 flex items-center gap-2"
+                >
+                  <FileSpreadsheet className="w-4 h-4" />
+                  <span>{bulkLoading ? 'Ingesting Student Roster...' : 'Process & Ingest Students'}</span>
+                </button>
+              </div>
+
+              {bulkSummary && (
+                <div className="p-4 bg-canvas dark:bg-obsidian border border-charcoal/20 text-xs font-mono space-y-1">
+                  <div className="font-bold text-olive dark:text-sage">Ingestion Completed Successfully</div>
+                  <div className="text-charcoal/70 dark:text-cream/70">
+                    Total: {bulkSummary.total} | Inserted: {bulkSummary.inserted} | Updated: {bulkSummary.updated} | Failed: {bulkSummary.failed}
+                  </div>
+                </div>
+              )}
+            </form>
+          </div>
+
+          {/* Section 3: Individual Student Search, Edit & Email Reset */}
+          <div className="bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 dark:border-cream/15 p-8 space-y-6">
+            <div className="border-b editorial-rule pb-4">
+              <div className="flex items-center gap-2 text-[10px] font-mono text-olive dark:text-sage font-bold uppercase tracking-editorial">
+                <Edit3 className="w-3.5 h-3.5" />
+                <span>Single Student Administration</span>
+              </div>
+              <h3 className="font-serif text-2xl font-bold text-charcoal dark:text-cream mt-1">
+                Edit Student Information & Coordinator Email Reset
+              </h3>
+              <p className="text-xs font-mono text-charcoal-subtle dark:text-cream-subtle mt-0.5">
+                Search any student by USN or name to adjust semester, section, details, or reset email when requested by the student.
+              </p>
+            </div>
+
+            <div className="flex gap-3">
+              <input
+                type="text"
+                value={studentSearchQuery}
+                onChange={(e) => setStudentSearchQuery(e.target.value)}
+                placeholder="Search student by USN (e.g. 4JN23CS120) or Name..."
+                className="flex-1 px-4 py-2.5 bg-canvas dark:bg-obsidian border border-charcoal/20 text-xs font-mono"
+              />
+            </div>
+
+            {/* Filtered Student Search Results Table */}
+            <div className="border border-charcoal/15 dark:border-cream/15 overflow-x-auto bg-canvas dark:bg-obsidian">
+              <table className="w-full text-left text-xs font-mono text-charcoal dark:text-cream">
+                <thead className="bg-canvas-subtle dark:bg-obsidian-subtle border-b editorial-rule text-[10px] uppercase font-bold text-charcoal-subtle dark:text-cream-subtle">
+                  <tr>
+                    <th className="p-3">USN</th>
+                    <th className="p-3">Student Name</th>
+                    <th className="p-3">Sem & Sec</th>
+                    <th className="p-3">Email Address</th>
+                    <th className="p-3">First Login Status</th>
+                    <th className="p-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y editorial-rule text-[11px]">
+                  {usersList
+                    .filter((u) => u.roles.includes('student'))
+                    .filter((u) =>
+                      !studentSearchQuery.trim() ||
+                      u.usn?.toLowerCase().includes(studentSearchQuery.toLowerCase()) ||
+                      u.full_name?.toLowerCase().includes(studentSearchQuery.toLowerCase())
+                    )
+                    .slice(0, 10)
+                    .map((st) => (
+                      <tr key={st.id} className="hover:bg-charcoal/5 dark:hover:bg-cream/5">
+                        <td className="p-3 font-bold text-olive dark:text-sage">{st.usn || 'N/A'}</td>
+                        <td className="p-3 font-sans font-medium">{st.full_name}</td>
+                        <td className="p-3">Sem {st.semester || '-'} {st.section ? `Sec ${st.section}` : ''}</td>
+                        <td className="p-3 text-charcoal-subtle dark:text-cream-subtle">{st.email}</td>
+                        <td className="p-3">
+                          <span
+                            className={`px-1.5 py-0.5 text-[9px] font-bold ${
+                              st.is_first_login_completed
+                                ? 'bg-emerald-950/20 text-emerald-700 dark:text-emerald-300'
+                                : 'bg-amber-950/20 text-amber-700 dark:text-amber-400'
+                            }`}
+                          >
+                            {st.is_first_login_completed ? 'Completed' : 'Pending First Sign-In'}
+                          </span>
+                        </td>
+                        <td className="p-3 text-right space-x-2">
+                          <button
+                            onClick={() => {
+                              setSelectedStudentForEdit(st);
+                              setEditStudentName(st.full_name);
+                              setEditStudentUsn(st.usn || '');
+                              setEditStudentSem(st.semester || 6);
+                              setEditStudentSec(st.section || 'A');
+                              setEditStudentPhone(st.phone || '');
+                              setEditStudentBio(st.bio || '');
+                            }}
+                            className="px-2 py-1 text-[10px] font-mono uppercase border border-charcoal/20 hover:bg-charcoal/5"
+                          >
+                            Edit
+                          </button>
+                          <button
+                            onClick={() => {
+                              setResetTargetStudent(st);
+                              setNewStudentEmail(st.email);
+                              setShowResetEmailModal(true);
+                            }}
+                            className="px-2 py-1 text-[10px] font-mono uppercase bg-olive/10 text-olive dark:text-sage border border-olive/30 hover:bg-olive/20"
+                          >
+                            Reset Email
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Edit Student Modal */}
+          {selectedStudentForEdit && (
+            <div className="fixed inset-0 bg-charcoal/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+              <div className="bg-canvas dark:bg-obsidian border border-charcoal/20 dark:border-cream/20 max-w-lg w-full p-6 space-y-4 shadow-xl">
+                <div className="flex items-center justify-between border-b editorial-rule pb-3">
+                  <h3 className="font-serif font-bold text-lg text-charcoal dark:text-cream">
+                    Edit Student: {selectedStudentForEdit.full_name}
+                  </h3>
+                  <button onClick={() => setSelectedStudentForEdit(null)} className="text-charcoal/50 hover:text-charcoal">✕</button>
+                </div>
+
+                <form onSubmit={handleUpdateStudent} className="space-y-4">
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-mono uppercase text-charcoal mb-1 font-bold">Full Name</label>
+                      <input
+                        type="text"
+                        required
+                        value={editStudentName}
+                        onChange={(e) => setEditStudentName(e.target.value)}
+                        className="w-full px-3 py-2 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/20 text-xs font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-mono uppercase text-charcoal mb-1 font-bold">USN</label>
+                      <input
+                        type="text"
+                        required
+                        value={editStudentUsn}
+                        onChange={(e) => setEditStudentUsn(e.target.value)}
+                        className="w-full px-3 py-2 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/20 text-xs font-mono uppercase"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-3">
+                    <div>
+                      <label className="block text-xs font-mono uppercase text-charcoal mb-1 font-bold">Semester</label>
+                      <select
+                        value={editStudentSem}
+                        onChange={(e) => setEditStudentSem(Number(e.target.value))}
+                        className="w-full px-3 py-2 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/20 text-xs font-mono"
+                      >
+                        {[1, 2, 3, 4, 5, 6, 7, 8].map((s) => (
+                          <option key={s} value={s}>{s}th Sem</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-mono uppercase text-charcoal mb-1 font-bold">Section</label>
+                      <select
+                        value={editStudentSec}
+                        onChange={(e) => setEditStudentSec(e.target.value)}
+                        className="w-full px-3 py-2 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/20 text-xs font-mono"
+                      >
+                        {['A', 'B', 'C', 'D'].map((sec) => (
+                          <option key={sec} value={sec}>Section {sec}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-mono uppercase text-charcoal mb-1 font-bold">Phone</label>
+                      <input
+                        type="tel"
+                        value={editStudentPhone}
+                        onChange={(e) => setEditStudentPhone(e.target.value)}
+                        className="w-full px-3 py-2 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/20 text-xs font-mono"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-mono uppercase text-charcoal mb-1 font-bold">Bio</label>
+                    <textarea
+                      rows={2}
+                      value={editStudentBio}
+                      onChange={(e) => setEditStudentBio(e.target.value)}
+                      className="w-full px-3 py-2 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/20 text-xs font-mono resize-none"
+                    />
+                  </div>
+
+                  <div className="flex justify-end gap-2 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedStudentForEdit(null)}
+                      className="px-3 py-1.5 text-xs font-mono uppercase border border-charcoal/20"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={studentSaving}
+                      className="btn-editorial-solid text-xs py-1.5 px-4"
+                    >
+                      {studentSaving ? 'Saving...' : 'Save Student Changes'}
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          )}
+
+          {/* Reset Email Modal */}
+          {showResetEmailModal && resetTargetStudent && (
+            <div className="fixed inset-0 bg-charcoal/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+              <div className="bg-canvas dark:bg-obsidian border border-charcoal/20 dark:border-cream/20 max-w-md w-full p-6 space-y-4 shadow-xl">
+                <div className="flex items-center justify-between border-b editorial-rule pb-3">
+                  <h3 className="font-serif font-bold text-lg text-charcoal dark:text-cream">
+                    Coordinator Reset: Student Email
+                  </h3>
+                  <button onClick={() => setShowResetEmailModal(false)} className="text-charcoal/50 hover:text-charcoal">✕</button>
+                </div>
+
+                <div className="p-3 bg-amber-950/10 border border-amber-500/20 text-xs font-mono text-amber-800 dark:text-amber-300">
+                  Per department policy, students cannot change their email directly after first sign in. A COSMOS coordinator or HOD must execute the update.
+                </div>
+
+                <form onSubmit={handleResetStudentEmail} className="space-y-4">
+                  <div>
+                    <label className="block text-xs font-mono uppercase text-charcoal mb-1 font-bold">Scholar</label>
+                    <div className="p-2 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/20 text-xs font-mono">
+                      {resetTargetStudent.full_name} ({resetTargetStudent.usn})
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-mono uppercase text-charcoal mb-1 font-bold">New Institutional / Primary Email</label>
+                    <input
+                      type="email"
+                      required
+                      value={newStudentEmail}
+                      onChange={(e) => setNewStudentEmail(e.target.value)}
+                      placeholder="student@jnnce.ac.in"
+                      className="w-full px-3 py-2 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/20 text-xs font-mono"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-mono uppercase text-charcoal mb-1 font-bold">Reason for Change (Audit Logged)</label>
+                    <input
+                      type="text"
+                      value={resetEmailReason}
+                      onChange={(e) => setResetEmailReason(e.target.value)}
+                      placeholder="e.g. Student reported loss of initial email access"
+                      className="w-full px-3 py-2 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/20 text-xs font-mono"
+                    />
+                  </div>
+
+                  <div className="flex justify-end gap-2 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowResetEmailModal(false)}
+                      className="px-3 py-1.5 text-xs font-mono uppercase border border-charcoal/20"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={resetEmailLoading}
+                      className="btn-editorial-solid text-xs py-1.5 px-4"
+                    >
+                      {resetEmailLoading ? 'Updating Email...' : 'Authorize Email Reset'}
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -1082,6 +2085,57 @@ export const AdminDashboard: React.FC = () => {
                         className="w-full px-3 py-2 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 dark:border-cream/15 text-charcoal dark:text-cream"
                       />
                     </div>
+                  </div>
+
+                  {/* Optional Paid Event Configuration */}
+                  <div className="p-4 bg-canvas dark:bg-obsidian border border-charcoal/15 dark:border-cream/15 space-y-3">
+                    <label className="flex items-center gap-2 cursor-pointer font-bold text-xs text-charcoal dark:text-cream">
+                      <input
+                        type="checkbox"
+                        checked={eventIsPaid}
+                        onChange={(e) => setEventIsPaid(e.target.checked)}
+                        className="rounded-none border-charcoal/30 text-olive dark:text-sage focus:ring-0"
+                      />
+                      <span>Collect Event Entry Fee via UPI (Optional Paid Event)</span>
+                    </label>
+
+                    {eventIsPaid && (
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 text-xs">
+                        <div>
+                          <label className="block text-[10px] uppercase font-mono text-charcoal-subtle dark:text-cream-subtle mb-1">Fee Amount (₹ INR) *</label>
+                          <input
+                            type="number"
+                            min={1}
+                            required
+                            value={eventFeeRupees}
+                            onChange={(e) => setEventFeeRupees(Number(e.target.value))}
+                            className="w-full px-3 py-1.5 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 dark:border-cream/15 text-charcoal dark:text-cream font-mono"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] uppercase font-mono text-charcoal-subtle dark:text-cream-subtle mb-1">Coordinator UPI ID (VPA) *</label>
+                          <input
+                            type="text"
+                            required
+                            value={eventUpiId}
+                            onChange={(e) => setEventUpiId(e.target.value.trim())}
+                            placeholder="e.g. coordinator@okaxis"
+                            className="w-full px-3 py-1.5 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 dark:border-cream/15 text-charcoal dark:text-cream font-mono"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] uppercase font-mono text-charcoal-subtle dark:text-cream-subtle mb-1">Beneficiary Name *</label>
+                          <input
+                            type="text"
+                            required
+                            value={eventUpiName}
+                            onChange={(e) => setEventUpiName(e.target.value)}
+                            placeholder="e.g. Prof. Chethan K R"
+                            className="w-full px-3 py-1.5 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 dark:border-cream/15 text-charcoal dark:text-cream font-mono"
+                          />
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   <div className="flex justify-end gap-3 pt-4">

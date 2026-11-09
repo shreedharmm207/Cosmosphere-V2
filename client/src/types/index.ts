@@ -9,6 +9,9 @@ export interface User {
   semester?: number;
   section?: string;
   phone?: string;
+  bio?: string;
+  avatar_url?: string;
+  is_first_login_completed?: number;
   is_active?: number;
 }
 
@@ -76,6 +79,73 @@ export interface CosmosEvent {
   event_date?: string;
   registered_count?: number;
   capacity?: number;
+  event_type?: string;
+  participant_details?: string;
+  documentation_format?: string;
+  event_mode?: string;
+  prizes_rewards?: string;
+  reminder_timing?: string;
+  poster_url?: string;
+  promotional_text?: string;
+  report_template?: string;
+  post_event_report?: string;
+  report_status?: string;
+  certificate_template_url?: string;
+  auto_issue_certificates?: number;
+  is_paid?: number | boolean;
+  fee_amount?: number;
+  coordinator_upi_id?: string | null;
+  coordinator_upi_name?: string | null;
+  upi_configured_by?: string | null;
+  upi_locked?: number | boolean;
+  event_gallery?: string;
+}
+
+export interface EventGalleryItem {
+  id?: string;
+  url: string;
+  caption?: string;
+  photographer_credit?: string;
+  tag?: string;
+}
+
+export type PaymentStatus = 'PENDING' | 'UNDER_REVIEW' | 'CONFIRMED' | 'REJECTED';
+
+export interface EventPayment {
+  id: string;
+  registration_id: string;
+  event_id: string;
+  user_id?: string;
+  amount: number;
+  amount_in_rupees?: string;
+  target_upi_id: string;
+  payment_status: PaymentStatus;
+  transaction_ref?: string | null;
+  proof_doc_id?: string | null;
+  proof_filename?: string | null;
+  proof_mime?: string | null;
+  rejection_reason?: string | null;
+  verified_by?: string | null;
+  verified_by_name?: string | null;
+  verified_at?: string | null;
+  created_at: string;
+  updated_at: string;
+  registration_ref?: string;
+  student_name?: string;
+  usn?: string;
+  email?: string;
+  phone?: string;
+  semester?: number;
+  section?: string;
+}
+
+export interface PaymentMetrics {
+  total_records: number;
+  pending: number;
+  under_review: number;
+  confirmed: number;
+  rejected: number;
+  total_collected_paise: number;
 }
 
 export type EventItem = CosmosEvent;
@@ -100,7 +170,7 @@ export interface EventRegistration {
   semester: number;
   section: string;
   phone: string;
-  status: 'confirmed' | 'waitlisted' | 'cancelled' | 'attended';
+  status: 'confirmed' | 'pending_payment' | 'waitlisted' | 'cancelled' | 'attended';
   attended?: number | boolean;
   attended_at?: string | null;
   verified_by?: string;
@@ -263,4 +333,47 @@ export interface ParticipationReport {
     students: number;
   }>;
   students?: Array<any>;
+}
+
+export interface FacultyMember {
+  id: string;
+  email: string;
+  full_name: string;
+  department: string;
+  phone?: string;
+  bio?: string;
+  roles: string[];
+}
+
+export interface AttendanceCheckRecord {
+  id: string;
+  registration_ref: string;
+  student_name: string;
+  usn: string;
+  email: string;
+  department: string;
+  semester: number;
+  section: string;
+  status: string;
+  attended: number;
+  attended_at: string | null;
+  event_id: string;
+  event_title: string;
+  category: string;
+  event_type?: string;
+  venue: string;
+  start_time: string;
+  end_time: string;
+}
+
+export interface EventReportDetails {
+  event: CosmosEvent;
+  coordinators: EventCoordinator[];
+  registrations: EventRegistration[];
+  stats: {
+    total_registered: number;
+    total_attended: number;
+    attendance_rate: number;
+    certificates_issued: number;
+  };
 }

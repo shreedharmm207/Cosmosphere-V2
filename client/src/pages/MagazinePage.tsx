@@ -1,10 +1,12 @@
 import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { api } from '../services/api';
 import { MagazineIssue } from '../types';
 import { PDFViewerModal } from '../components/common/PDFViewerModal';
 import { BookOpen, Download, Calendar, ArrowRight } from 'lucide-react';
 
 export const MagazinePage: React.FC = () => {
+  const navigate = useNavigate();
   const [issues, setIssues] = useState<MagazineIssue[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [selectedIssue, setSelectedIssue] = useState<MagazineIssue | null>(null);
@@ -143,7 +145,7 @@ export const MagazinePage: React.FC = () => {
 
                 <div className="pt-4 border-t editorial-rule flex items-center justify-between gap-3">
                   <button
-                    onClick={() => setSelectedIssue(issue)}
+                    onClick={() => navigate(`/magazines/${issue.id}`)}
                     className="btn-editorial-solid flex-1"
                   >
                     <BookOpen className="w-3.5 h-3.5" />
@@ -152,7 +154,7 @@ export const MagazinePage: React.FC = () => {
                   <button
                     onClick={() => setSelectedIssue(issue)}
                     className="btn-editorial-outline px-3"
-                    title="Download PDF"
+                    title="Quick Preview & Download"
                   >
                     <Download className="w-4 h-4" />
                   </button>

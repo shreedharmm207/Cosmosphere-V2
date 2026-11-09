@@ -2,7 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { api } from '../services/api';
 import { CosmosEvent } from '../types';
 import { RegisterModal } from '../components/events/RegisterModal';
-import { Calendar, MapPin, Users, Clock, ArrowRight } from 'lucide-react';
+import { EventGalleryShowcase } from '../components/events/EventGalleryShowcase';
+import { Calendar, MapPin, Users, Clock, ArrowRight, CreditCard, Sparkles } from 'lucide-react';
 
 export const EventsPage: React.FC = () => {
   const [events, setEvents] = useState<CosmosEvent[]>([]);
@@ -136,6 +137,15 @@ export const EventsPage: React.FC = () => {
                     <span className="text-[10px] uppercase font-mono tracking-widest font-bold px-2 py-0.5 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 dark:border-cream/15 text-charcoal dark:text-cream">
                       {evt.category}
                     </span>
+                    {evt.is_paid && evt.fee_amount ? (
+                      <span className="px-2 py-0.5 bg-olive text-canvas dark:bg-sage dark:text-obsidian text-[10px] font-mono uppercase font-bold tracking-wider">
+                        Fee: ₹{(evt.fee_amount / 100).toFixed(2)}
+                      </span>
+                    ) : (
+                      <span className="px-2 py-0.5 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 dark:border-cream/15 text-[10px] font-mono uppercase text-charcoal-muted dark:text-cream-muted">
+                        Free Admission
+                      </span>
+                    )}
                     <span className="text-xs font-mono text-charcoal-subtle dark:text-cream-subtle">
                       {isFull ? (
                         <span className="text-red-600 dark:text-red-400 font-bold">Booked Out</span>
@@ -189,6 +199,13 @@ export const EventsPage: React.FC = () => {
                     Deadline: {new Date(evt.registration_deadline).toLocaleDateString()}
                   </p>
                 </div>
+
+                {/* Event Gallery & Post-Event Highlights Showcase */}
+                {(evt.event_gallery || evt.post_event_report) && (
+                  <div className="lg:col-span-12 pt-2 border-t border-charcoal/10 dark:border-cream/10">
+                    <EventGalleryShowcase event={evt} />
+                  </div>
+                )}
               </div>
             );
           })}

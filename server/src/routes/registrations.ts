@@ -16,127 +16,226 @@ const registerForEventSchema = z.object({
   phone: z.string().min(10).max(15),
 });
 
-// 1. CONCURRENCY-SAFE EVENT REGISTRATION
-registrationsRouter.post('/:eventId', async (c) => {
-  const eventId = c.req.param('eventId');
-  const user = c.get('user'); // Optional: can register if logged in or guest
+export async function handleRegistration(eventId: string, body: any, user?: any) {
   const db = getDb();
 
+  const parsed = registerForEventSchema.safeParse(body);
+  if (!parsed.success) {
+    return { status: 400, data: { error: 'Validation failed', details: parsed.error.flatten() } };
+  }
+
+  const { student_name, usn, email, department, semester, section, phone } = parsed.data;
+
+  // Use SQLite IMMEDIATE TRANSACTION for atomic race-free concurrency lock
+  db.exec('BEGIN IMMEDIATE');
+
   try {
-    const body = await c.req.json();
-    const parsed = registerForEventSchema.safeParse(body);
-    if (!parsed.success) {
-      return c.json({ error: 'Validation failed', details: parsed.error.flatten() }, 400);
+    // 1. Fetch Event with lock
+    const event = db.prepare(`
+      SELECT id, title, max_capacity, current_count, registration_deadline,
+             is_registration_open, status, eligible_branches, eligible_semesters,
+             is_paid, fee_amount, coordinator_upi_id, coordinator_upi_name, upi_locked
+      FROM events WHERE id = ?
+    `).get(eventId) as any;
+
+    if (!event) {
+      db.exec('ROLLBACK');
+      return { status: 404, data: { error: 'Event not found.' } };
     }
 
-    const { student_name, usn, email, department, semester, section, phone } = parsed.data;
+    if (event.status !== 'upcoming' && event.status !== 'ongoing') {
+      db.exec('ROLLBACK');
+      return { status: 400, data: { error: `Event is currently ${event.status}. Registrations are closed.` } };
+    }
 
-    // Use SQLite IMMEDIATE TRANSACTION for atomic race-free concurrency lock
-    db.exec('BEGIN IMMEDIATE');
-
+    // 2. Check Eligibility (Branch & Semester)
     try {
-      // 1. Fetch Event with lock
-      const event = db.prepare(`
-        SELECT id, title, max_capacity, current_count, registration_deadline,
-               is_registration_open, status, eligible_branches, eligible_semesters
-        FROM events WHERE id = ?
-      `).get(eventId) as any;
-
-      if (!event) {
+      const eligibleBranches: string[] = JSON.parse(event.eligible_branches || '["ALL"]');
+      if (!eligibleBranches.includes('ALL') && !eligibleBranches.includes(department.toUpperCase())) {
         db.exec('ROLLBACK');
-        return c.json({ error: 'Event not found.' }, 404);
-      }
-
-      if (event.status !== 'upcoming' && event.status !== 'ongoing') {
-        db.exec('ROLLBACK');
-        return c.json({ error: `Event is currently ${event.status}. Registrations are closed.` }, 400);
-      }
-
-      // 2. Check Eligibility (Branch & Semester)
-      try {
-        const eligibleBranches: string[] = JSON.parse(event.eligible_branches || '["ALL"]');
-        if (!eligibleBranches.includes('ALL') && !eligibleBranches.includes(department.toUpperCase())) {
-          db.exec('ROLLBACK');
-          return c.json({
+        return {
+          status: 400,
+          data: {
             error: `Department ${department} is not eligible for this event. Eligible branches: ${eligibleBranches.join(', ')}`,
-          }, 400);
-        }
+          },
+        };
+      }
 
-        const eligibleSemesters: number[] = JSON.parse(event.eligible_semesters || '[1,2,3,4,5,6,7,8]');
-        if (!eligibleSemesters.includes(semester)) {
-          db.exec('ROLLBACK');
-          return c.json({
+      const eligibleSemesters: number[] = JSON.parse(event.eligible_semesters || '[1,2,3,4,5,6,7,8]');
+      if (!eligibleSemesters.includes(semester)) {
+        db.exec('ROLLBACK');
+        return {
+          status: 400,
+          data: {
             error: `Semester ${semester} is not eligible for this event. Eligible semesters: ${eligibleSemesters.join(', ')}`,
-          }, 400);
-        }
-      } catch {
-        // ignore JSON parse issue and allow
+          },
+        };
       }
+    } catch {
+      // ignore JSON parse issue and allow
+    }
 
-      if (event.is_registration_open !== 1) {
-        db.exec('ROLLBACK');
-        return c.json({ error: 'Registration for this event has been temporarily closed by coordinators.' }, 400);
-      }
+    if (event.is_registration_open !== 1) {
+      db.exec('ROLLBACK');
+      return { status: 400, data: { error: 'Registration for this event has been temporarily closed by coordinators.' } };
+    }
 
-      if (new Date(event.registration_deadline) < new Date()) {
-        db.exec('ROLLBACK');
-        return c.json({ error: 'The registration deadline for this event has passed.' }, 400);
-      }
+    if (new Date(event.registration_deadline) < new Date()) {
+      db.exec('ROLLBACK');
+      return { status: 400, data: { error: 'The registration deadline for this event has passed.' } };
+    }
 
-      // 3. Check Duplicate Registration (USN + Event)
-      const existingReg = db.prepare(`
-        SELECT id, registration_ref, status
-        FROM event_registrations
-        WHERE event_id = ? AND usn = ?
-      `).get(eventId, usn) as any;
+    // 3. Check Duplicate Registration (USN + Event)
+    const existingReg = db.prepare(`
+      SELECT id, registration_ref, status, created_at
+      FROM event_registrations
+      WHERE event_id = ? AND usn = ?
+    `).get(eventId, usn) as any;
 
-      if (existingReg && existingReg.status === 'confirmed') {
-        db.exec('ROLLBACK');
-        return c.json({
+    if (existingReg && existingReg.status === 'confirmed') {
+      db.exec('ROLLBACK');
+      return {
+        status: 409,
+        data: {
           error: `Student with USN ${usn} is already registered for this event.`,
           registration_ref: existingReg.registration_ref,
           status: existingReg.status,
-        }, 409);
-      }
+        },
+      };
+    }
 
-      // 4. Atomic Capacity Enforcement
-      if (event.current_count >= event.max_capacity) {
-        db.exec('ROLLBACK');
-        return c.json({
+    // If already pending payment, return existing registration and payment info
+    if (existingReg && existingReg.status === 'pending_payment') {
+      const existingPayment = db.prepare('SELECT * FROM event_payments WHERE registration_id = ?').get(existingReg.id) as any;
+      const amountInRupees = ((event.fee_amount || 0) / 100).toFixed(2);
+      const eventPrefix = (event.id || '').replace('evt_', '').slice(-6);
+      const note = `COSMOSPHERE-${eventPrefix}-${usn}`;
+      const upiUri = `upi://pay?pa=${encodeURIComponent(event.coordinator_upi_id || '')}&pn=${encodeURIComponent(event.coordinator_upi_name || 'COSMOS Coordinator')}&am=${amountInRupees}&cu=INR&tn=${encodeURIComponent(note)}`;
+
+      db.exec('COMMIT');
+      return {
+        status: 200,
+        data: {
+          message: 'Registration is pending UPI payment verification.',
+          registration: {
+            id: existingReg.id,
+            event_id: eventId,
+            event_title: event.title,
+            registration_ref: existingReg.registration_ref,
+            student_name,
+            usn,
+            status: 'pending_payment',
+            registered_at: existingReg.created_at,
+          },
+          payment: existingPayment ? {
+            id: existingPayment.id,
+            amount_paise: existingPayment.amount,
+            amount_in_rupees: (existingPayment.amount / 100).toFixed(2),
+            target_upi_id: existingPayment.target_upi_id,
+            coordinator_name: event.coordinator_upi_name,
+            transaction_note: note,
+            upi_uri: upiUri,
+            payment_status: existingPayment.payment_status,
+            transaction_ref: existingPayment.transaction_ref,
+          } : null,
+        },
+      };
+    }
+
+    // 4. Atomic Capacity Enforcement
+    if (event.current_count >= event.max_capacity) {
+      db.exec('ROLLBACK');
+      return {
+        status: 422,
+        data: {
           error: 'Event is fully booked. Maximum capacity has been reached.',
           capacity: event.max_capacity,
           current: event.current_count,
-        }, 422);
-      }
+        },
+      };
+    }
 
-      // 5. Generate Collision-Proof Reference Code and Persist
-      const regId = existingReg ? existingReg.id : `reg_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
-      const randomCode = `${Date.now().toString().slice(-4)}${Math.floor(1000 + Math.random() * 9000)}`;
-      const registrationRef = existingReg ? existingReg.registration_ref : `REG-CSM-${randomCode}`;
-      const userId = user ? user.id : null;
+    // 5. Generate Collision-Proof Reference Code and Persist
+    const regId = existingReg ? existingReg.id : `reg_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    const randomCode = `${Date.now().toString().slice(-4)}${Math.floor(1000 + Math.random() * 9000)}`;
+    const registrationRef = existingReg ? existingReg.registration_ref : `REG-CSM-${randomCode}`;
+    const userId = user ? user.id : null;
+    const initialStatus = event.is_paid === 1 ? 'pending_payment' : 'confirmed';
 
-      if (existingReg && existingReg.status === 'cancelled') {
-        // Reactivate previously cancelled registration
-        db.prepare(`
-          UPDATE event_registrations
-          SET user_id = ?, student_name = ?, email = ?, department = ?, semester = ?, section = ?, phone = ?, status = 'confirmed', created_at = datetime('now')
-          WHERE id = ?
-        `).run(userId, student_name, email, department, semester, section, phone, existingReg.id);
-      } else {
-        db.prepare(`
-          INSERT INTO event_registrations (
-            id, event_id, user_id, registration_ref, student_name, usn, email,
-            department, semester, section, phone, status
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'confirmed')
-        `).run(regId, eventId, userId, registrationRef, student_name, usn, email, department, semester, section, phone);
-      }
+    if (existingReg && existingReg.status === 'cancelled') {
+      // Reactivate previously cancelled registration
+      db.prepare(`
+        UPDATE event_registrations
+        SET user_id = ?, student_name = ?, email = ?, department = ?, semester = ?, section = ?, phone = ?, status = ?, created_at = datetime('now')
+        WHERE id = ?
+      `).run(userId, student_name, email, department, semester, section, phone, initialStatus, existingReg.id);
+    } else {
+      db.prepare(`
+        INSERT INTO event_registrations (
+          id, event_id, user_id, registration_ref, student_name, usn, email,
+          department, semester, section, phone, status
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(regId, eventId, userId, registrationRef, student_name, usn, email, department, semester, section, phone, initialStatus);
+    }
 
-      // Increment count atomically
-      db.prepare('UPDATE events SET current_count = current_count + 1 WHERE id = ?').run(eventId);
+    // Increment count atomically
+    db.prepare('UPDATE events SET current_count = current_count + 1 WHERE id = ?').run(eventId);
 
-      db.exec('COMMIT');
+    // 6. Handle Paid Event Payment Initialization
+    let paymentRecord: any = null;
+    if (event.is_paid === 1) {
+      const paymentId = `pay_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+      const amountPaise = event.fee_amount || 0;
+      const targetUpi = event.coordinator_upi_id || '';
+      
+      db.prepare(`
+        INSERT INTO event_payments (
+          id, registration_id, event_id, user_id, amount, target_upi_id, payment_status, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, 'PENDING', datetime('now'), datetime('now'))
+      `).run(paymentId, regId, eventId, userId, amountPaise, targetUpi);
 
-      return c.json({
+      const amountInRupees = (amountPaise / 100).toFixed(2);
+      const eventPrefix = (event.id || '').replace('evt_', '').slice(-6);
+      const note = `COSMOSPHERE-${eventPrefix}-${usn}`;
+      const upiUri = `upi://pay?pa=${encodeURIComponent(targetUpi)}&pn=${encodeURIComponent(event.coordinator_upi_name || 'COSMOS Coordinator')}&am=${amountInRupees}&cu=INR&tn=${encodeURIComponent(note)}`;
+
+      paymentRecord = {
+        id: paymentId,
+        amount_paise: amountPaise,
+        amount_in_rupees: amountInRupees,
+        target_upi_id: targetUpi,
+        coordinator_name: event.coordinator_upi_name,
+        transaction_note: note,
+        upi_uri: upiUri,
+        payment_status: 'PENDING',
+      };
+    }
+
+    db.exec('COMMIT');
+
+    if (event.is_paid === 1) {
+      return {
+        status: 201,
+        data: {
+          message: 'Registration initiated. Please complete the UPI payment and submit your 12-digit UTR reference.',
+          registration: {
+            id: regId,
+            event_id: eventId,
+            event_title: event.title,
+            registration_ref: registrationRef,
+            student_name,
+            usn,
+            status: 'pending_payment',
+            registered_at: new Date().toISOString(),
+          },
+          payment: paymentRecord,
+        },
+      };
+    }
+
+    return {
+      status: 201,
+      data: {
         message: 'Registration confirmed successfully!',
         registration: {
           id: regId,
@@ -148,11 +247,22 @@ registrationsRouter.post('/:eventId', async (c) => {
           status: 'confirmed',
           registered_at: new Date().toISOString(),
         },
-      }, 201);
-    } catch (innerErr) {
-      db.exec('ROLLBACK');
-      throw innerErr;
-    }
+      },
+    };
+  } catch (innerErr) {
+    db.exec('ROLLBACK');
+    throw innerErr;
+  }
+}
+
+// 1. CONCURRENCY-SAFE EVENT REGISTRATION
+registrationsRouter.post('/:eventId', async (c) => {
+  const eventId = c.req.param('eventId');
+  const user = c.get('user');
+  try {
+    const body = await c.req.json();
+    const result = await handleRegistration(eventId, body, user);
+    return c.json(result.data, result.status as any);
   } catch (err: any) {
     return c.json({ error: 'Failed to process registration', message: err.message }, 500);
   }
@@ -384,9 +494,9 @@ registrationsRouter.post('/:eventId/quick', requireAuth(), async (c) => {
   const usn = user.usn.trim().toUpperCase();
   const email = user.email;
   const department = user.department || 'CSE';
-  const semester = Number(user.semester) || 6;
-  const section = (user.section || 'A').trim().toUpperCase();
-  const phone = user.phone || 'N/A';
+  const semester = Number((user as any).semester) || 6;
+  const section = ((user as any).section || 'A').trim().toUpperCase();
+  const phone = (user as any).phone || 'N/A';
 
   db.exec('BEGIN IMMEDIATE');
   try {

@@ -29,26 +29,30 @@ export const Navbar: React.FC = () => {
     ? user.roles.includes('super_admin')
       ? 'HOD / Super Admin'
       : user.roles.includes('admin')
-      ? 'Department Admin'
+      ? 'Department Head (HOD)'
       : user.roles.includes('faculty_coordinator')
-      ? 'Faculty Coordinator'
+      ? 'COSMOS Coordinator'
+      : user.roles.includes('faculty')
+      ? 'Faculty Member'
       : user.roles.includes('editor')
       ? 'COSMOBIT Editor'
-      : 'CSE Student'
+      : 'CSE Scholar'
     : 'Guest';
 
   const getDashboardPath = () => {
     if (!user) return '/login';
     if (user.roles.includes('super_admin') || user.roles.includes('admin')) return '/admin';
     if (user.roles.includes('faculty_coordinator')) return '/coordinator';
+    if (user.roles.includes('faculty')) return '/faculty';
     if (user.roles.includes('editor')) return '/admin?tab=issues';
     return '/student';
   };
 
   const getDashboardLabel = () => {
     if (!user) return 'Sign In';
-    if (user.roles.includes('super_admin') || user.roles.includes('admin')) return 'Console';
-    if (user.roles.includes('faculty_coordinator')) return 'Coordinator Desk';
+    if (user.roles.includes('super_admin') || user.roles.includes('admin')) return 'HOD Directorate';
+    if (user.roles.includes('faculty_coordinator')) return 'COSMOS Desk';
+    if (user.roles.includes('faculty')) return 'Faculty Portal';
     if (user.roles.includes('editor')) return 'Editorial Desk';
     return 'Student Hub';
   };

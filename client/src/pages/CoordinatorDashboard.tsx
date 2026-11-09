@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
-import { EventItem, EventCoordinator, User } from '../types';
+import { EventItem, EventCoordinator, User, EventPayment, PaymentMetrics } from '../types';
 import {
   Calendar,
   Users,
@@ -18,11 +18,16 @@ import {
   Download,
   Search,
   Sparkles,
+  CreditCard,
+  Eye,
+  Check,
+  RefreshCw,
+  FileText,
 } from 'lucide-react';
 
 export const CoordinatorDashboard: React.FC = () => {
   const { user } = useAuth();
-  const [activeTab, setActiveTab] = useState<'events' | 'proposals' | 'coordinators' | 'attendance' | 'certificates' | 'broadcast'>('events');
+  const [activeTab, setActiveTab] = useState<'events' | 'proposals' | 'coordinators' | 'payments' | 'attendance' | 'certificates' | 'broadcast'>('events');
 
   const [events, setEvents] = useState<EventItem[]>([]);
   const [selectedEventId, setSelectedEventId] = useState<string>('');
@@ -38,7 +43,17 @@ export const CoordinatorDashboard: React.FC = () => {
   const [coordinators, setCoordinators] = useState<EventCoordinator[]>([]);
   const [candidateStudents, setCandidateStudents] = useState<User[]>([]);
   const [newCoordUserId, setNewCoordUserId] = useState('');
+  const [newCoordUsn, setNewCoordUsn] = useState('');
   const [newCoordRoleDesc, setNewCoordRoleDesc] = useState('Student Lead Coordinator');
+
+  // Payments & UPI Reconciliation
+  const [payments, setPayments] = useState<EventPayment[]>([]);
+  const [paymentMetrics, setPaymentMetrics] = useState<PaymentMetrics | null>(null);
+  const [paymentsLoading, setPaymentsLoading] = useState(false);
+  const [paymentFilter, setPaymentFilter] = useState<string>('all');
+  const [previewProofDocId, setPreviewProofDocId] = useState<string | null>(null);
+  const [rejectPaymentId, setRejectPaymentId] = useState<string | null>(null);
+  const [rejectReasonInput, setRejectReasonInput] = useState<string>('');
 
   // Attendance
   const [registrations, setRegistrations] = useState<any[]>([]);
@@ -63,8 +78,9 @@ export const CoordinatorDashboard: React.FC = () => {
     if (selectedEventId) {
       if (activeTab === 'coordinators') loadCoordinators(selectedEventId);
       if (activeTab === 'attendance') loadAttendance(selectedEventId);
+      if (activeTab === 'payments') loadPayments(selectedEventId, paymentFilter);
     }
-  }, [selectedEventId, activeTab]);
+  }, [selectedEventId, activeTab, paymentFilter]);
 
   const loadInitialData = async () => {
     setLoading(true);
@@ -111,6 +127,34 @@ export const CoordinatorDashboard: React.FC = () => {
     }
   };
 
+  const loadPayments = async (eventId: string, status = paymentFilter) => {
+    setPaymentsLoading(true);
+    try {
+      const res = await api.getEventPayments(eventId, status);
+      setPayments(res.payments || []);
+      setPaymentMetrics(res.metrics || null);
+    } catch (err: any) {
+      console.error('Failed to load payments:', err);
+    } finally {
+      setPaymentsLoading(false);
+    }
+  };
+
+  const handleVerifyPayment = async (paymentId: string, action: 'CONFIRM' | 'REJECT', reason?: string) => {
+    if (!selectedEventId) return;
+    setError(null);
+    try {
+      await api.verifyPayment(selectedEventId, paymentId, action, reason);
+      setSuccessMsg(action === 'CONFIRM' ? 'Payment confirmed! Registration verified.' : 'Payment rejected. Registration cancelled.');
+      setRejectPaymentId(null);
+      setRejectReasonInput('');
+      await loadPayments(selectedEventId, paymentFilter);
+      await loadInitialData();
+    } catch (err: any) {
+      setError(err.message || 'Payment verification failed.');
+    }
+  };
+
   const handleApproveProposal = async (id: string) => {
     setError(null);
     try {
@@ -136,12 +180,25 @@ export const CoordinatorDashboard: React.FC = () => {
 
   const handleAddCoordinator = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedEventId || !newCoordUserId) return;
+    if (!selectedEventId) return;
+    if (!newCoordUsn.trim() && !newCoordUserId) {
+      setError('Please provide a student USN or select an enrolled student.');
+      return;
+    }
     setError(null);
     try {
-      await api.addEventCoordinator(selectedEventId, newCoordUserId, newCoordRoleDesc);
-      setSuccessMsg('Student event coordinator access granted successfully.');
-      setNewCoordUserId('');
+      if (newCoordUsn.trim()) {
+        await api.assignCoordinatorByUsn(selectedEventId, {
+          usn: newCoordUsn.trim().toUpperCase(),
+          role: newCoordRoleDesc,
+        });
+        setSuccessMsg(`Student USN ${newCoordUsn.toUpperCase()} assigned coordinator role successfully.`);
+        setNewCoordUsn('');
+      } else {
+        await api.addEventCoordinator(selectedEventId, newCoordUserId, newCoordRoleDesc);
+        setSuccessMsg('Student event coordinator access granted successfully.');
+        setNewCoordUserId('');
+      }
       await loadCoordinators(selectedEventId);
     } catch (err: any) {
       setError(err.message || 'Failed to assign coordinator.');
@@ -294,6 +351,7 @@ export const CoordinatorDashboard: React.FC = () => {
           { key: 'events', label: 'All Events', count: events.length },
           { key: 'proposals', label: 'Student Proposals', count: proposals.length, alert: proposals.length > 0 },
           { key: 'coordinators', label: 'Delegate Student Leads' },
+          { key: 'payments', label: 'Payments & Reconciliation', count: paymentMetrics?.under_review || 0, alert: (paymentMetrics?.under_review || 0) > 0 },
           { key: 'attendance', label: 'Spot Attendance Verification' },
           { key: 'certificates', label: 'Issue Certificates' },
           { key: 'broadcast', label: 'Timely Broadcast Reminders' },
@@ -489,23 +547,52 @@ export const CoordinatorDashboard: React.FC = () => {
                 Grant Student Coordinator Access
               </h4>
 
-              <div>
-                <label className="block text-[11px] font-mono uppercase tracking-wider text-charcoal-subtle dark:text-cream-subtle mb-1">
-                  Select Student
-                </label>
-                <select
-                  value={newCoordUserId}
-                  onChange={(e) => setNewCoordUserId(e.target.value)}
-                  required
-                  className="input-editorial text-xs w-full py-2"
-                >
-                  <option value="">-- Choose Candidate Student --</option>
-                  {candidateStudents.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.full_name} ({s.usn || s.email}) - Sem {s.semester} {s.section}
-                    </option>
-                  ))}
-                </select>
+              <div className="space-y-3">
+                <div>
+                  <label className="block text-[11px] font-mono uppercase tracking-wider text-charcoal-subtle dark:text-cream-subtle mb-1 font-bold">
+                    Assign by Student USN (Direct Access)
+                  </label>
+                  <input
+                    type="text"
+                    value={newCoordUsn}
+                    onChange={(e) => {
+                      setNewCoordUsn(e.target.value.toUpperCase());
+                      if (e.target.value) setNewCoordUserId('');
+                    }}
+                    placeholder="e.g. 4JN23CS005"
+                    className="input-editorial text-xs w-full py-2 font-mono uppercase"
+                  />
+                  <span className="text-[10px] font-mono text-charcoal/50 dark:text-cream/50 mt-0.5 block">
+                    Mentioning a student's USN immediately grants them coordinator privileges visible under &quot;Events Organised&quot; in their dashboard.
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <div className="h-px bg-charcoal/10 flex-1"></div>
+                  <span className="text-[10px] font-mono text-charcoal/40 uppercase">Or select from roster</span>
+                  <div className="h-px bg-charcoal/10 flex-1"></div>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-mono uppercase tracking-wider text-charcoal-subtle dark:text-cream-subtle mb-1">
+                    Select Enrolled Student
+                  </label>
+                  <select
+                    value={newCoordUserId}
+                    onChange={(e) => {
+                      setNewCoordUserId(e.target.value);
+                      if (e.target.value) setNewCoordUsn('');
+                    }}
+                    className="input-editorial text-xs w-full py-2"
+                  >
+                    <option value="">-- Choose Candidate Student --</option>
+                    {candidateStudents.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.full_name} ({s.usn || s.email}) - Sem {s.semester} {s.section}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
 
               <div>
@@ -572,6 +659,329 @@ export const CoordinatorDashboard: React.FC = () => {
               )}
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Tab: Payments & UPI Reconciliation */}
+      {activeTab === 'payments' && (
+        <div className="space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b editorial-rule pb-4">
+            <div>
+              <div className="flex items-center gap-2">
+                <CreditCard className="w-4 h-4 text-olive dark:text-sage" />
+                <h3 className="font-serif font-bold text-lg text-charcoal dark:text-cream">
+                  UPI Payments & Reconciliation: {selectedEvent?.title}
+                </h3>
+              </div>
+              <p className="text-xs text-charcoal-muted dark:text-cream-muted font-mono mt-0.5">
+                {selectedEvent?.is_paid
+                  ? `Fee: ₹${selectedEvent.fee_amount ? (selectedEvent.fee_amount / 100).toFixed(2) : '0.00'} • Beneficiary VPA: ${selectedEvent.coordinator_upi_id || 'Not configured'} (${selectedEvent.coordinator_upi_name || 'Coordinator'})`
+                  : 'This event is currently configured with Free Admission.'}
+              </p>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => loadPayments(selectedEventId, paymentFilter)}
+                className="btn-editorial-outline text-xs py-1.5 px-3 flex items-center gap-1.5"
+                title="Refresh Payments Queue"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${paymentsLoading ? 'animate-spin' : ''}`} />
+                <span>Refresh</span>
+              </button>
+
+              <a
+                href={api.getPaymentExportUrl(selectedEventId)}
+                className="btn-editorial-solid text-xs py-1.5 px-3 flex items-center gap-1.5"
+                download
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Settlement CSV</span>
+              </a>
+            </div>
+          </div>
+
+          {/* Metric Counter Cards */}
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+            <div className="p-4 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 dark:border-cream/15">
+              <span className="text-[10px] font-mono uppercase tracking-wider text-charcoal-subtle dark:text-cream-subtle block">
+                Total Collected
+              </span>
+              <span className="font-serif text-2xl font-bold text-olive dark:text-sage mt-1 block">
+                ₹{paymentMetrics ? (paymentMetrics.total_collected_paise / 100).toFixed(2) : '0.00'}
+              </span>
+            </div>
+
+            <div className={`p-4 border ${paymentMetrics && paymentMetrics.under_review > 0 ? 'bg-amber-500/10 border-amber-500/40 text-amber-700 dark:text-amber-400' : 'bg-canvas-subtle dark:bg-obsidian-subtle border-charcoal/15 dark:border-cream/15'}`}>
+              <span className="text-[10px] font-mono uppercase tracking-wider block">
+                Under Review
+              </span>
+              <span className="font-serif text-2xl font-bold mt-1 block">
+                {paymentMetrics?.under_review || 0}
+              </span>
+            </div>
+
+            <div className="p-4 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 dark:border-cream/15">
+              <span className="text-[10px] font-mono uppercase tracking-wider text-charcoal-subtle dark:text-cream-subtle block">
+                Confirmed
+              </span>
+              <span className="font-serif text-2xl font-bold text-charcoal dark:text-cream mt-1 block">
+                {paymentMetrics?.confirmed || 0}
+              </span>
+            </div>
+
+            <div className="p-4 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 dark:border-cream/15">
+              <span className="text-[10px] font-mono uppercase tracking-wider text-charcoal-subtle dark:text-cream-subtle block">
+                Pending UTR
+              </span>
+              <span className="font-serif text-2xl font-bold text-charcoal dark:text-cream mt-1 block">
+                {paymentMetrics?.pending || 0}
+              </span>
+            </div>
+
+            <div className="p-4 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 dark:border-cream/15">
+              <span className="text-[10px] font-mono uppercase tracking-wider text-charcoal-subtle dark:text-cream-subtle block">
+                Rejected
+              </span>
+              <span className="font-serif text-2xl font-bold text-red-600 dark:text-red-400 mt-1 block">
+                {paymentMetrics?.rejected || 0}
+              </span>
+            </div>
+          </div>
+
+          {/* Filter Chips */}
+          <div className="flex items-center gap-2 border-b editorial-rule pb-3 text-xs font-mono">
+            <span className="text-charcoal-subtle dark:text-cream-subtle mr-2 uppercase tracking-wider text-[11px]">Filter:</span>
+            {['all', 'UNDER_REVIEW', 'CONFIRMED', 'PENDING', 'REJECTED'].map((filter) => (
+              <button
+                key={filter}
+                type="button"
+                onClick={() => setPaymentFilter(filter)}
+                className={`px-3 py-1 text-xs uppercase tracking-wider ${
+                  paymentFilter === filter
+                    ? 'bg-olive text-canvas dark:bg-sage dark:text-obsidian font-bold'
+                    : 'bg-canvas-subtle dark:bg-obsidian-subtle text-charcoal dark:text-cream border border-charcoal/15 dark:border-cream/15 hover:border-olive'
+                }`}
+              >
+                {filter.replace('_', ' ')}
+              </button>
+            ))}
+          </div>
+
+          {/* Payments Queue Table */}
+          {payments.length === 0 ? (
+            <div className="p-12 text-center border border-dashed border-charcoal/20 dark:border-cream/20 bg-canvas-subtle dark:bg-obsidian-subtle space-y-2">
+              <CreditCard className="w-8 h-8 text-charcoal/30 dark:text-cream/30 mx-auto" />
+              <p className="font-serif text-base font-bold text-charcoal dark:text-cream">
+                No Payment Records Found
+              </p>
+              <p className="text-xs font-mono text-charcoal-subtle dark:text-cream-subtle">
+                {selectedEvent?.is_paid ? 'Student payments matching the selected status filter will appear here.' : 'This event is free. No payments are recorded.'}
+              </p>
+            </div>
+          ) : (
+            <div className="border border-charcoal/15 dark:border-cream/15 overflow-x-auto">
+              <table className="w-full text-left text-xs font-mono">
+                <thead className="bg-canvas-subtle dark:bg-obsidian-subtle border-b border-charcoal/15 dark:border-cream/15 text-[10px] uppercase text-charcoal-subtle dark:text-cream-subtle">
+                  <tr>
+                    <th className="p-3">Student / USN</th>
+                    <th className="p-3">Ref Docket</th>
+                    <th className="p-3">Amount</th>
+                    <th className="p-3">12-Digit UTR</th>
+                    <th className="p-3">Proof Screenshot</th>
+                    <th className="p-3">Status</th>
+                    <th className="p-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-charcoal/10 dark:divide-cream/10">
+                  {payments.map((p) => (
+                    <tr key={p.id} className="hover:bg-canvas-subtle dark:hover:bg-obsidian-subtle transition">
+                      <td className="p-3">
+                        <div className="font-bold text-charcoal dark:text-cream">{p.student_name}</div>
+                        <div className="text-[10px] text-charcoal-subtle dark:text-cream-subtle">
+                          {p.usn} • Sem {p.semester}-{p.section}
+                        </div>
+                      </td>
+                      <td className="p-3 font-mono font-bold text-olive dark:text-sage">
+                        {p.registration_ref}
+                      </td>
+                      <td className="p-3 font-bold text-charcoal dark:text-cream">
+                        ₹{(p.amount / 100).toFixed(2)}
+                      </td>
+                      <td className="p-3">
+                        {p.transaction_ref ? (
+                          <span className="font-mono font-bold tracking-wider bg-canvas dark:bg-obsidian px-2 py-1 border border-charcoal/10 dark:border-cream/10 text-charcoal dark:text-cream">
+                            {p.transaction_ref}
+                          </span>
+                        ) : (
+                          <span className="text-charcoal-subtle dark:text-cream-subtle italic">Awaiting UTR</span>
+                        )}
+                      </td>
+                      <td className="p-3">
+                        {p.proof_doc_id ? (
+                          <button
+                            type="button"
+                            onClick={() => setPreviewProofDocId(p.proof_doc_id || null)}
+                            className="flex items-center gap-1.5 text-xs text-olive dark:text-sage hover:underline"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                            <span>Inspect Receipt</span>
+                          </button>
+                        ) : (
+                          <span className="text-charcoal-subtle dark:text-cream-subtle italic text-[11px]">No file</span>
+                        )}
+                      </td>
+                      <td className="p-3">
+                        <span className={`px-2 py-0.5 text-[10px] uppercase font-bold tracking-wider ${
+                          p.payment_status === 'CONFIRMED'
+                            ? 'bg-olive text-canvas dark:bg-sage dark:text-obsidian'
+                            : p.payment_status === 'UNDER_REVIEW'
+                            ? 'bg-amber-500/20 text-amber-700 dark:text-amber-400 border border-amber-500/30'
+                            : p.payment_status === 'REJECTED'
+                            ? 'bg-red-500/20 text-red-700 dark:text-red-400'
+                            : 'bg-charcoal/10 dark:bg-cream/10 text-charcoal dark:text-cream'
+                        }`}>
+                          {p.payment_status.replace('_', ' ')}
+                        </span>
+                      </td>
+                      <td className="p-3 text-right">
+                        {p.payment_status === 'UNDER_REVIEW' || p.payment_status === 'PENDING' ? (
+                          <div className="flex items-center justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => handleVerifyPayment(p.id, 'CONFIRM')}
+                              className="px-2.5 py-1 bg-olive text-canvas dark:bg-sage dark:text-obsidian text-[11px] font-bold hover:opacity-90 flex items-center gap-1"
+                              title="Approve & Confirm Registration"
+                            >
+                              <Check className="w-3 h-3" />
+                              <span>Approve</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setRejectPaymentId(p.id);
+                                setRejectReasonInput('UTR or proof could not be verified.');
+                              }}
+                              className="px-2.5 py-1 border border-red-500/30 text-red-600 dark:text-red-400 text-[11px] font-bold hover:bg-red-500/10"
+                              title="Reject Payment"
+                            >
+                              Reject
+                            </button>
+                          </div>
+                        ) : p.payment_status === 'CONFIRMED' ? (
+                          <span className="text-[11px] text-olive dark:text-sage flex items-center justify-end gap-1">
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            <span>Verified</span>
+                          </span>
+                        ) : (
+                          <span className="text-[11px] text-red-600 dark:text-red-400" title={p.rejection_reason || undefined}>
+                            Cancelled
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {/* Modal: Proof Document Viewer */}
+          {previewProofDocId && (
+            <div
+              className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-fadeIn"
+              onClick={() => setPreviewProofDocId(null)}
+            >
+              <div
+                className="max-w-2xl w-full bg-canvas dark:bg-obsidian border border-charcoal/20 dark:border-cream/20 overflow-hidden"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="p-4 border-b editorial-rule flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Eye className="w-4 h-4 text-olive dark:text-sage" />
+                    <span className="font-serif text-base font-bold text-charcoal dark:text-cream">
+                      Student Receipt Proof Artifact
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewProofDocId(null)}
+                    className="text-xs font-mono px-2 py-1 hover:bg-charcoal/10 dark:hover:bg-cream/10 text-charcoal dark:text-cream"
+                  >
+                    ✕ Close
+                  </button>
+                </div>
+                <div className="p-4 bg-black/30 flex items-center justify-center max-h-[70vh] overflow-auto">
+                  <img
+                    src={api.getDocumentFileUrl(previewProofDocId)}
+                    alt="Receipt Screenshot"
+                    className="max-w-full max-h-[65vh] object-contain"
+                  />
+                </div>
+                <div className="p-3 border-t editorial-rule flex justify-between items-center text-xs font-mono text-charcoal-subtle dark:text-cream-subtle">
+                  <span>Document ID: {previewProofDocId}</span>
+                  <a
+                    href={api.getDocumentFileUrl(previewProofDocId)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-olive dark:text-sage hover:underline"
+                  >
+                    Open in New Tab
+                  </a>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Modal: Rejection Reason Prompt */}
+          {rejectPaymentId && (
+            <div
+              className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 animate-fadeIn"
+              onClick={() => setRejectPaymentId(null)}
+            >
+              <div
+                className="max-w-md w-full bg-canvas dark:bg-obsidian border border-charcoal/20 dark:border-cream/20 p-6 space-y-4 text-left"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <h4 className="font-serif text-lg font-bold text-charcoal dark:text-cream">
+                  Reject Payment & Cancel Registration
+                </h4>
+                <p className="text-xs font-mono text-charcoal-muted dark:text-cream-muted">
+                  Provide a concise remark explaining why the 12-digit UTR or proof was rejected.
+                </p>
+                <div>
+                  <label className="block text-[10px] font-mono uppercase tracking-wider text-charcoal-subtle dark:text-cream-subtle mb-1">
+                    Rejection Reason
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={rejectReasonInput}
+                    onChange={(e) => setRejectReasonInput(e.target.value)}
+                    placeholder="e.g. UTR screenshot amounts do not match requirement."
+                    className="input-editorial text-xs w-full py-2"
+                  />
+                </div>
+                <div className="flex justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setRejectPaymentId(null)}
+                    className="btn-editorial-outline text-xs py-1.5 px-3"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleVerifyPayment(rejectPaymentId, 'REJECT', rejectReasonInput)}
+                    className="px-3 py-1.5 bg-red-600 text-white font-bold text-xs uppercase hover:bg-red-700"
+                  >
+                    Confirm Rejection
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       )}
 

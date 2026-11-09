@@ -12,6 +12,9 @@ import {
   NotificationItem,
   EventCoordinator,
   ParticipationReport,
+  EventPayment,
+  PaymentMetrics,
+  EventGalleryItem,
 } from '../types';
 
 const API_BASE = '/api/v1';
@@ -72,13 +75,117 @@ class ApiService {
     });
   }
 
-  // ISSUES
+  // STUDENT ONBOARDING & AUTH EXTENSIONS
+  async studentFirstLoginRequestOtp(payload: { usn: string; email: string; phone?: string }) {
+    return this.request<{ message: string; usn: string; email: string; student_name: string; demo_otp?: string }>(
+      '/auth/student-first-login/request-otp',
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }
+    );
+  }
+
+  async studentFirstLoginComplete(payload: {
+    usn: string;
+    email: string;
+    otp: string;
+    password: string;
+    bio?: string;
+  }) {
+    return this.request<{ message: string; user: User; token: string }>(
+      '/auth/student-first-login/complete',
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }
+    );
+  }
+
+  async forgotPasswordRequestOtp(payload: { identifier: string }) {
+    return this.request<{ message: string; email: string; demo_otp?: string }>(
+      '/auth/forgot-password/request-otp',
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }
+    );
+  }
+
+  async forgotPasswordVerifyReset(payload: {
+    identifier: string;
+    otp: string;
+    new_password: string;
+  }) {
+    return this.request<{ message: string; user: User; token: string }>(
+      '/auth/forgot-password/verify-reset',
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }
+    );
+  }
+
+  async forgotEmailLookup(payload: { usn: string }) {
+    return this.request<{ message: string; usn: string; full_name: string; masked_email: string; has_completed_first_login: boolean }>(
+      '/auth/forgot-email/lookup',
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }
+    );
+  }
+
+  async updateProfile(payload: { phone?: string; bio?: string; avatar_url?: string }) {
+    return this.request<{ message: string; user: User }>(
+      '/auth/profile',
+      {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      }
+    );
+  }
+
+  // ISSUES (With Zero-Cost Static Read-Through Fallback)
   async getIssues() {
-    return this.request<{ issues: MagazineIssue[] }>('/issues');
+    try {
+      return await this.request<{ issues: MagazineIssue[] }>('/issues');
+    } catch (err) {
+      console.warn('API /issues failed or quota exhausted; activating static read-through fallback:', err);
+      try {
+        const fallbackRes = await fetch('/data/magazine-archive-fallback.json');
+        if (fallbackRes.ok) {
+          const fallbackData = await fallbackRes.json();
+          return { issues: (fallbackData.issues || fallbackData) as MagazineIssue[] };
+        }
+      } catch (fallbackErr) {
+        console.error('Static read-through fallback fetch failed:', fallbackErr);
+      }
+      throw err;
+    }
   }
 
   async getIssueById(id: string) {
-    return this.request<{ issue: MagazineIssue; articles: Article[] }>(`/issues/${id}`);
+    try {
+      return await this.request<{ issue: MagazineIssue; articles: Article[] }>(`/issues/${id}`);
+    } catch (err) {
+      console.warn(`API /issues/${id} failed or quota exhausted; activating static read-through fallback:`, err);
+      try {
+        const fallbackRes = await fetch('/data/magazine-archive-fallback.json');
+        if (fallbackRes.ok) {
+          const fallbackData = await fallbackRes.json();
+          const issues: MagazineIssue[] = fallbackData.issues || [];
+          const found = issues.find((i) => i.id === id || String(i.volume) === id);
+          if (found) {
+            const articles: Article[] = (fallbackData.articles || []).filter((a: any) => a.issue_id === found.id);
+            return { issue: found, articles };
+          }
+        }
+      } catch (fallbackErr) {
+        console.error('Static read-through fallback fetch failed:', fallbackErr);
+      }
+      throw err;
+    }
   }
 
   async createIssue(payload: Partial<MagazineIssue>) {
@@ -166,11 +273,64 @@ class ApiService {
     });
   }
 
-  // REGISTRATIONS
+  // REGISTRATIONS & PAYMENTS
   async registerForEvent(eventId: string, payload: any) {
-    return this.request<{ registration: EventRegistration; message: string }>(`/registrations/${eventId}`, {
+    return this.request<{
+      registration: EventRegistration;
+      message: string;
+      payment?: {
+        id: string;
+        amount_paise: number;
+        amount_in_rupees: string;
+        target_upi_id: string;
+        coordinator_name: string;
+        transaction_note: string;
+        upi_uri: string;
+        payment_status: string;
+        transaction_ref?: string;
+      };
+    }>(`/registrations/${eventId}`, {
       method: 'POST',
       body: JSON.stringify(payload),
+    });
+  }
+
+  async submitPaymentProof(eventId: string, payload: { registration_id: string; transaction_ref: string; proof_image?: string }) {
+    return this.request<{
+      message: string;
+      payment_status: string;
+      transaction_ref: string;
+      proof_doc_id?: string;
+    }>(`/events/${eventId}/payments/submit`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async getEventPayments(eventId: string, status?: string) {
+    const qs = status && status !== 'all' ? `?status=${encodeURIComponent(status)}` : '';
+    return this.request<{ payments: EventPayment[]; metrics: PaymentMetrics }>(`/events/${eventId}/payments${qs}`);
+  }
+
+  async verifyPayment(eventId: string, paymentId: string, action: 'CONFIRM' | 'REJECT', rejectionReason?: string) {
+    return this.request<{ message: string; payment_status: string }>(`/events/${eventId}/payments/${paymentId}/verify`, {
+      method: 'POST',
+      body: JSON.stringify({ action, rejection_reason: rejectionReason }),
+    });
+  }
+
+  getPaymentExportUrl(eventId: string): string {
+    return `${API_BASE}/events/${eventId}/payments/export`;
+  }
+
+  getDocumentFileUrl(docId: string): string {
+    return `${API_BASE}/documents/${docId}/file`;
+  }
+
+  async updateEventGallery(eventId: string, gallery: EventGalleryItem[]) {
+    return this.request<{ message: string; gallery: EventGalleryItem[] }>(`/events/${eventId}/gallery`, {
+      method: 'POST',
+      body: JSON.stringify({ gallery }),
     });
   }
 
@@ -377,6 +537,195 @@ class ApiService {
       method: 'POST',
       body: JSON.stringify(payload),
     });
+  }
+
+  // HOD & FACULTY MANAGEMENT
+  async updateHodProfile(payload: { full_name?: string; phone?: string; bio?: string }) {
+    return this.request<{ message: string; user: User }>('/admin/hod-profile', {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async getFacultyList() {
+    return this.request<{ faculty: any[] }>('/admin/faculty');
+  }
+
+  async addFacultyMember(payload: {
+    full_name: string;
+    email: string;
+    role: 'faculty' | 'faculty_coordinator';
+    phone?: string;
+    department?: string;
+    bio?: string;
+  }) {
+    return this.request<{ message: string; user: any }>('/admin/faculty', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async updateFacultyRole(userId: string, role: 'faculty' | 'faculty_coordinator') {
+    return this.request<{ message: string; userId: string; role: string }>(`/admin/faculty/${userId}/role`, {
+      method: 'PATCH',
+      body: JSON.stringify({ role }),
+    });
+  }
+
+  // BULK STUDENT MANAGEMENT & SECTION PROMOTION
+  async bulkUploadStudents(payload: {
+    students: Array<{
+      full_name: string;
+      usn: string;
+      semester: number;
+      section: string;
+      email?: string;
+      phone?: string;
+      bio?: string;
+    }>;
+    overwrite?: boolean;
+  }) {
+    return this.request<{ message: string; summary: { total: number; inserted: number; updated: number; failed: number }; errors: any[] }>(
+      '/admin/students/bulk-upload',
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }
+    );
+  }
+
+  async promoteSection(payload: {
+    from_semester: number;
+    from_section: string;
+    to_semester: number;
+    to_section: string;
+  }) {
+    return this.request<{ message: string; affected_students: number; from: string; to: string }>(
+      '/admin/students/promote-section',
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }
+    );
+  }
+
+  async updateStudent(id: string, payload: {
+    full_name?: string;
+    usn?: string;
+    semester?: number;
+    section?: string;
+    phone?: string;
+    bio?: string;
+  }) {
+    return this.request<{ message: string; student: any }>(`/admin/students/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async resetStudentEmail(id: string, new_email: string, reason?: string) {
+    return this.request<{ message: string; student: any }>(`/admin/students/${id}/reset-email`, {
+      method: 'POST',
+      body: JSON.stringify({ new_email, reason }),
+    });
+  }
+
+  // FACULTY ABSENCE CHECK & DETAILED EVENT REPORTS
+  async getFacultyAttendanceCheck(params: {
+    date?: string;
+    start_time?: string;
+    end_time?: string;
+    event_id?: string;
+    usn?: string;
+    semester?: number | string;
+    section?: string;
+  }) {
+    const query = new URLSearchParams();
+    if (params.date) query.set('date', params.date);
+    if (params.start_time) query.set('start_time', params.start_time);
+    if (params.end_time) query.set('end_time', params.end_time);
+    if (params.event_id && params.event_id !== 'all') query.set('event_id', params.event_id);
+    if (params.usn) query.set('usn', params.usn);
+    if (params.semester && params.semester !== 'all') query.set('semester', String(params.semester));
+    if (params.section && params.section !== 'all') query.set('section', params.section);
+
+    const qs = query.toString() ? `?${query.toString()}` : '';
+    return this.request<{ total: number; records: any[] }>(`/faculty/attendance-check${qs}`);
+  }
+
+  async getFacultyEventReport(eventId: string) {
+    return this.request<{
+      event: CosmosEvent;
+      coordinators: any[];
+      registrations: EventRegistration[];
+      stats: {
+        total_registered: number;
+        total_attended: number;
+        attendance_rate: number;
+        certificates_issued: number;
+      };
+    }>(`/faculty/events/${eventId}/report`);
+  }
+
+  // EVENT COORDINATION & AUTOMATION TOOLS
+  async assignCoordinatorByUsn(eventId: string, payload: { usn: string; role?: string }) {
+    return this.request<{ message: string; coordinator: any }>(`/events/${eventId}/coordinators-by-usn`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async getMyCoordinatedEvents() {
+    return this.request<{ events: CosmosEvent[] }>('/events/my-coordinated');
+  }
+
+  async generatePromoText(payload: {
+    title: string;
+    category?: string;
+    event_type?: string;
+    date?: string;
+    venue?: string;
+    prizes?: string;
+    prompt?: string;
+  }) {
+    return this.request<{
+      title: string;
+      suggestions: {
+        catchy_social: string;
+        official_circular: string;
+        whatsapp_broadcast: string;
+      };
+    }>('/events/generate-promo', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async getPostReportTemplate(eventId: string) {
+    return this.request<{
+      event_id: string;
+      event_title: string;
+      template: string;
+      is_already_filed: boolean;
+      filed_report?: string;
+      report_status?: string;
+    }>(`/events/${eventId}/post-report-template`);
+  }
+
+  async submitPostReport(eventId: string, payload: { post_event_report: string; notify_coordinators?: boolean }) {
+    return this.request<{ message: string; event: CosmosEvent }>(`/events/${eventId}/post-report`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async autoIssueCertificates(eventId: string) {
+    return this.request<{ message: string; event_id: string; issued_count: number; recipients: any[] }>(
+      `/events/${eventId}/auto-issue-certificates`,
+      {
+        method: 'POST',
+      }
+    );
   }
 
   // BADGES

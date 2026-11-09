@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { getDb } from '../db/connection.js';
 import { requireAuth, requirePermission } from '../middleware/rbac.js';
 import { recordAudit } from '../middleware/audit.js';
+import { UPLOAD_LIMITS } from '../config/uploadLimits.js';
 
 export const issuesRouter = new Hono();
 
@@ -15,7 +16,7 @@ const issueSchema = z.object({
   editorial_note: z.string().optional(),
   cover_image_url: z.string().min(5),
   pdf_url: z.string().min(5),
-  pdf_size_bytes: z.number().int().optional().default(0),
+  pdf_size_bytes: z.number().int().max(UPLOAD_LIMITS.MAGAZINE_PDF.maxBytes, `Magazine PDF file size cannot exceed ${UPLOAD_LIMITS.MAGAZINE_PDF.maxMb} MB`).optional().default(0),
   status: z.enum(['draft', 'published', 'archived']).default('draft'),
 });
 

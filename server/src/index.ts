@@ -15,6 +15,8 @@ import { certificatesRouter } from './routes/certificates.js';
 import { achievementsRouter } from './routes/achievements.js';
 import { badgesRouter } from './routes/badges.js';
 import { notificationsRouter } from './routes/notifications.js';
+import { facultyRouter } from './routes/faculty.js';
+import { documentsRouter } from './routes/documents.js';
 
 export const app = new Hono();
 
@@ -64,6 +66,8 @@ app.route('/api/v1/certificates', certificatesRouter);
 app.route('/api/v1/achievements', achievementsRouter);
 app.route('/api/v1/badges', badgesRouter);
 app.route('/api/v1/notifications', notificationsRouter);
+app.route('/api/v1/faculty', facultyRouter);
+app.route('/api/v1/documents', documentsRouter);
 
 // 404 Handler
 app.notFound((c) => {

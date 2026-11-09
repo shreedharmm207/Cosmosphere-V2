@@ -230,6 +230,35 @@ export function runMigrations(db?: DatabaseSync): void {
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
+    -- 15. DOCUMENTS / PROOF ARTIFACTS
+    CREATE TABLE IF NOT EXISTS documents (
+      id TEXT PRIMARY KEY,
+      user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+      filename TEXT NOT NULL,
+      file_path TEXT NOT NULL,
+      mime_type TEXT NOT NULL,
+      size_bytes INTEGER DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    -- 16. EVENT PAYMENTS & UPI RECONCILIATION
+    CREATE TABLE IF NOT EXISTS event_payments (
+      id TEXT PRIMARY KEY,
+      registration_id TEXT NOT NULL REFERENCES event_registrations(id) ON DELETE CASCADE,
+      event_id TEXT NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+      user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+      amount INTEGER NOT NULL DEFAULT 0,
+      target_upi_id TEXT NOT NULL,
+      payment_status TEXT NOT NULL CHECK(payment_status IN ('PENDING', 'UNDER_REVIEW', 'CONFIRMED', 'REJECTED')),
+      transaction_ref TEXT,
+      proof_doc_id TEXT REFERENCES documents(id) ON DELETE SET NULL,
+      rejection_reason TEXT,
+      verified_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+      verified_at TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
     -- INDEXES
     CREATE INDEX IF NOT EXISTS idx_articles_status_published ON articles(status, published_at);
     CREATE INDEX IF NOT EXISTS idx_articles_issue_id ON articles(issue_id);
@@ -239,7 +268,22 @@ export function runMigrations(db?: DatabaseSync): void {
     CREATE INDEX IF NOT EXISTS idx_audit_created ON audit_logs(created_at);
     CREATE INDEX IF NOT EXISTS idx_certificates_ref ON certificates(certificate_ref);
     CREATE INDEX IF NOT EXISTS idx_certificates_user ON certificates(user_id);
+    CREATE INDEX IF NOT EXISTS idx_certificates_event ON certificates(event_id);
     CREATE INDEX IF NOT EXISTS idx_user_badges_user ON user_badges(user_id);
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_payments_tx_ref ON event_payments(transaction_ref) WHERE transaction_ref IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS idx_payments_event_status ON event_payments(event_id, payment_status);
+    CREATE INDEX IF NOT EXISTS idx_issues_status_pub ON magazine_issues(status, published_at);
+    CREATE INDEX IF NOT EXISTS idx_issues_year ON magazine_issues(academic_year);
+    CREATE INDEX IF NOT EXISTS idx_event_coords_event ON event_coordinators(event_id);
+    CREATE INDEX IF NOT EXISTS idx_event_coords_user ON event_coordinators(user_id);
+    CREATE INDEX IF NOT EXISTS idx_event_coords_usn ON event_coordinators(usn);
+    CREATE INDEX IF NOT EXISTS idx_achievements_usn ON achievements(usn);
+    CREATE INDEX IF NOT EXISTS idx_achievements_year ON achievements(academic_year);
+    CREATE INDEX IF NOT EXISTS idx_achievements_status ON achievements(status);
+    CREATE INDEX IF NOT EXISTS idx_documents_user ON documents(user_id);
+    CREATE INDEX IF NOT EXISTS idx_notifications_audience ON notifications(target_audience);
+    CREATE INDEX IF NOT EXISTS idx_notifications_event ON notifications(event_id);
+    CREATE INDEX IF NOT EXISTS idx_user_roles_role ON user_roles(role_id);
   `);
 
   // Dynamically add columns for tables that already existed
@@ -264,6 +308,13 @@ export function runMigrations(db?: DatabaseSync): void {
   addColumnIfNotExists(targetDb, 'events', 'report_status', "TEXT DEFAULT 'draft'");
   addColumnIfNotExists(targetDb, 'events', 'certificate_template_url', 'TEXT');
   addColumnIfNotExists(targetDb, 'events', 'auto_issue_certificates', 'INTEGER NOT NULL DEFAULT 1');
+  addColumnIfNotExists(targetDb, 'events', 'is_paid', 'INTEGER NOT NULL DEFAULT 0');
+  addColumnIfNotExists(targetDb, 'events', 'fee_amount', 'INTEGER NOT NULL DEFAULT 0');
+  addColumnIfNotExists(targetDb, 'events', 'coordinator_upi_id', 'TEXT');
+  addColumnIfNotExists(targetDb, 'events', 'coordinator_upi_name', 'TEXT');
+  addColumnIfNotExists(targetDb, 'events', 'upi_configured_by', 'TEXT REFERENCES users(id)');
+  addColumnIfNotExists(targetDb, 'events', 'upi_locked', 'INTEGER NOT NULL DEFAULT 0');
+  addColumnIfNotExists(targetDb, 'events', 'event_gallery', "TEXT DEFAULT '[]'");
 
   addColumnIfNotExists(targetDb, 'event_registrations', 'attended', 'INTEGER NOT NULL DEFAULT 0');
   addColumnIfNotExists(targetDb, 'event_registrations', 'attended_at', 'TEXT');

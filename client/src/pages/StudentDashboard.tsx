@@ -2,7 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
-import { EventItem, Badge, Certificate, NotificationItem } from '../types';
+import { EventItem, Badge, Certificate, NotificationItem, EventPayment, PaymentMetrics } from '../types';
+import { RegisterModal } from '../components/events/RegisterModal';
 import { getGoogleCalendarUrl, downloadICSFile } from '../utils/calendar';
 import {
   Calendar,
@@ -20,11 +21,21 @@ import {
   Send,
   Users,
   ShieldCheck,
+  Wand2,
+  Share2,
+  Copy,
+  Edit2,
+  Save,
+  UserCheck,
+  CreditCard,
+  Eye,
+  Check,
+  RefreshCw,
 } from 'lucide-react';
 
 export const StudentDashboard: React.FC = () => {
   const { user } = useAuth();
-  const [activeTab, setActiveTab] = useState<'passes' | 'badges' | 'certificates' | 'propose' | 'delegated' | 'notices'>('passes');
+  const [activeTab, setActiveTab] = useState<'passes' | 'badges' | 'certificates' | 'propose' | 'events-organised' | 'notices'>('passes');
 
   const [registrations, setRegistrations] = useState<any[]>([]);
   const [upcomingEvents, setUpcomingEvents] = useState<EventItem[]>([]);
@@ -33,10 +44,38 @@ export const StudentDashboard: React.FC = () => {
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [myProposals, setMyProposals] = useState<EventItem[]>([]);
 
-  // Delegated events state
+  // Delegated events state (Events Organised)
   const [delegatedEvents, setDelegatedEvents] = useState<EventItem[]>([]);
   const [selectedDelegatedEventId, setSelectedDelegatedEventId] = useState<string>('');
   const [delegatedAttendance, setDelegatedAttendance] = useState<any[]>([]);
+  const [attendanceFilter, setAttendanceFilter] = useState<string>('');
+
+  // Profile Edit State
+  const [showProfileModal, setShowProfileModal] = useState(false);
+  const [profilePhone, setProfilePhone] = useState(user?.phone || '');
+  const [profileBio, setProfileBio] = useState(user?.bio || '');
+  const [savingProfile, setSavingProfile] = useState(false);
+
+  // AI Promotional Text Generator State
+  const [showPromoModal, setShowPromoModal] = useState(false);
+  const [promoPrompt, setPromoPrompt] = useState('');
+  const [generatingPromo, setGeneratingPromo] = useState(false);
+  const [promoSuggestions, setPromoSuggestions] = useState<{
+    catchy_social: string;
+    official_circular: string;
+    whatsapp_broadcast: string;
+  } | null>(null);
+
+  // Post-Event Report Editor State
+  const [showReportModal, setShowReportModal] = useState(false);
+  const [reportTemplateData, setReportTemplateData] = useState<any | null>(null);
+  const [reportContent, setReportContent] = useState('');
+  const [loadingTemplate, setLoadingTemplate] = useState(false);
+  const [submittingReport, setSubmittingReport] = useState(false);
+
+  // Auto-Issue Certificates State
+  const [autoIssuingCerts, setAutoIssuingCerts] = useState(false);
+  const [certIssuedSummary, setCertIssuedSummary] = useState<any | null>(null);
 
   // Propose Event Form
   const [propTitle, setPropTitle] = useState('');
@@ -46,6 +85,21 @@ export const StudentDashboard: React.FC = () => {
   const [propVenue, setPropVenue] = useState('CSE Seminar Hall');
   const [propCapacity, setPropCapacity] = useState(100);
   const [propSemesters, setPropSemesters] = useState<number[]>([1, 2, 3, 4, 5, 6, 7, 8]);
+  const [propIsPaid, setPropIsPaid] = useState(false);
+  const [propFeeRupees, setPropFeeRupees] = useState(50);
+  const [propUpiId, setPropUpiId] = useState('');
+  const [propUpiName, setPropUpiName] = useState(user?.full_name || '');
+
+  // Payment Submission Modal Trigger from Passes
+  const [selectedEventForPayment, setSelectedEventForPayment] = useState<EventItem | null>(null);
+
+  // Delegated Event Payments
+  const [showPaymentsModal, setShowPaymentsModal] = useState(false);
+  const [delegatedPayments, setDelegatedPayments] = useState<EventPayment[]>([]);
+  const [delegatedPaymentMetrics, setDelegatedPaymentMetrics] = useState<PaymentMetrics | null>(null);
+  const [delegatedPaymentsLoading, setDelegatedPaymentsLoading] = useState(false);
+  const [delegatedPaymentFilter, setDelegatedPaymentFilter] = useState('all');
+  const [delegatedProofPreviewDocId, setDelegatedProofPreviewDocId] = useState<string | null>(null);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -74,26 +128,16 @@ export const StudentDashboard: React.FC = () => {
       setCertificates(certsRes.certificates || []);
       setNotifications(notifsRes.notifications || []);
 
-      // Check proposals and delegated events
+      // Check proposals and coordinated events
       if (user) {
         const userProposals = allEvents.filter((e: any) => e.proposed_by === user.id);
         setMyProposals(userProposals);
 
-        // Check if student is coordinator for any event
-        const delegated: EventItem[] = [];
-        for (const evt of allEvents) {
-          try {
-            const coords = await api.getEventCoordinators(evt.id);
-            if (coords.coordinators?.some((c: any) => c.user_id === user.id)) {
-              delegated.push(evt);
-            }
-          } catch (e) {
-            // Ignore
-          }
-        }
-        setDelegatedEvents(delegated);
-        if (delegated.length > 0) {
-          setSelectedDelegatedEventId(delegated[0].id);
+        // Fetch events where student is coordinator (by user_id or USN)
+        const myCoordRes = await api.getMyCoordinatedEvents().catch(() => ({ events: [] }));
+        setDelegatedEvents(myCoordRes.events || []);
+        if (myCoordRes.events && myCoordRes.events.length > 0) {
+          setSelectedDelegatedEventId(myCoordRes.events[0].id);
         }
       }
     } catch (err: any) {
@@ -104,7 +148,7 @@ export const StudentDashboard: React.FC = () => {
   };
 
   useEffect(() => {
-    if (selectedDelegatedEventId && activeTab === 'delegated') {
+    if (selectedDelegatedEventId && activeTab === 'events-organised') {
       loadDelegatedAttendance(selectedDelegatedEventId);
     }
   }, [selectedDelegatedEventId, activeTab]);
@@ -115,6 +159,101 @@ export const StudentDashboard: React.FC = () => {
       setDelegatedAttendance(res.attendees || []);
     } catch (err) {
       console.error(err);
+    }
+  };
+
+  const handleUpdateProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingProfile(true);
+    try {
+      await api.updateProfile({
+        phone: profilePhone.trim() || undefined,
+        bio: profileBio.trim() || undefined,
+      });
+      setSuccessMsg('Scholar profile updated successfully.');
+      setShowProfileModal(false);
+      await loadStudentData();
+    } catch (err: any) {
+      setError(err.message || 'Failed to update profile.');
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
+  const handleGeneratePromo = async () => {
+    if (!selectedDelegatedEventId) return;
+    const evt = delegatedEvents.find((e) => e.id === selectedDelegatedEventId);
+    if (!evt) return;
+    setGeneratingPromo(true);
+    try {
+      const res = await api.generatePromoText({
+        title: evt.title,
+        category: evt.category,
+        event_type: evt.event_type,
+        date: evt.start_time,
+        venue: evt.venue,
+        prizes: evt.prizes_rewards,
+        prompt: promoPrompt.trim() || undefined,
+      });
+      setPromoSuggestions(res.suggestions);
+    } catch (err: any) {
+      setError(err.message || 'Failed to generate promotional text.');
+    } finally {
+      setGeneratingPromo(false);
+    }
+  };
+
+  const handleOpenReportEditor = async () => {
+    if (!selectedDelegatedEventId) return;
+    setLoadingTemplate(true);
+    setShowReportModal(true);
+    try {
+      const res = await api.getPostReportTemplate(selectedDelegatedEventId);
+      setReportTemplateData(res);
+      setReportContent(res.filed_report || res.template);
+    } catch (err: any) {
+      setError(err.message || 'Failed to load report template.');
+    } finally {
+      setLoadingTemplate(false);
+    }
+  };
+
+  const handleSubmitPostReport = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedDelegatedEventId || !reportContent.trim()) return;
+    setSubmittingReport(true);
+    try {
+      await api.submitPostReport(selectedDelegatedEventId, {
+        post_event_report: reportContent.trim(),
+        notify_coordinators: true,
+      });
+      setSuccessMsg('Post-event report digitally filed. Notification dispatched to COSMOS faculty coordinator.');
+      setShowReportModal(false);
+      await loadStudentData();
+    } catch (err: any) {
+      setError(err.message || 'Failed to submit post-event report.');
+    } finally {
+      setSubmittingReport(false);
+    }
+  };
+
+  const handleAutoIssueCertificates = async () => {
+    if (!selectedDelegatedEventId) return;
+    const evt = delegatedEvents.find((e) => e.id === selectedDelegatedEventId);
+    if (!confirm(`Are you sure you want to automatically issue digital verifiable certificates to all verified attendees (attended = 1) of "${evt?.title}"?`)) {
+      return;
+    }
+    setAutoIssuingCerts(true);
+    setCertIssuedSummary(null);
+    try {
+      const res = await api.autoIssueCertificates(selectedDelegatedEventId);
+      setCertIssuedSummary(res);
+      setSuccessMsg(`Successfully issued ${res.issued_count} certificates to attended participants.`);
+      await loadStudentData();
+    } catch (err: any) {
+      setError(err.message || 'Failed to issue certificates.');
+    } finally {
+      setAutoIssuingCerts(false);
     }
   };
 
@@ -142,6 +281,10 @@ export const StudentDashboard: React.FC = () => {
         venue: propVenue.trim(),
         capacity: Number(propCapacity),
         eligible_semesters: propSemesters,
+        is_paid: propIsPaid,
+        fee_amount: propIsPaid ? Math.round(propFeeRupees * 100) : 0,
+        coordinator_upi_id: propIsPaid ? propUpiId.trim() : null,
+        coordinator_upi_name: propIsPaid ? propUpiName.trim() : null,
       });
       setSuccessMsg('Event proposal submitted to Faculty Coordinators for review.');
       setPropTitle('');
@@ -150,6 +293,32 @@ export const StudentDashboard: React.FC = () => {
       setActiveTab('propose');
     } catch (err: any) {
       setError(err.message || 'Proposal submission failed.');
+    }
+  };
+
+  const loadDelegatedPayments = async (eventId: string, status = delegatedPaymentFilter) => {
+    setDelegatedPaymentsLoading(true);
+    try {
+      const res = await api.getEventPayments(eventId, status);
+      setDelegatedPayments(res.payments || []);
+      setDelegatedPaymentMetrics(res.metrics || null);
+    } catch (err: any) {
+      console.error('Failed to load delegated event payments:', err);
+    } finally {
+      setDelegatedPaymentsLoading(false);
+    }
+  };
+
+  const handleDelegatedVerifyPayment = async (paymentId: string, action: 'CONFIRM' | 'REJECT', reason?: string) => {
+    if (!selectedDelegatedEventId) return;
+    setError(null);
+    try {
+      await api.verifyPayment(selectedDelegatedEventId, paymentId, action, reason);
+      setSuccessMsg(action === 'CONFIRM' ? 'Payment confirmed! Registration verified.' : 'Payment rejected. Registration cancelled.');
+      await loadDelegatedPayments(selectedDelegatedEventId, delegatedPaymentFilter);
+      await loadStudentData();
+    } catch (err: any) {
+      setError(err.message || 'Payment verification failed.');
     }
   };
 
@@ -199,6 +368,18 @@ export const StudentDashboard: React.FC = () => {
                 Event Lead Active ({delegatedEvents.length})
               </span>
             )}
+            <button
+              type="button"
+              onClick={() => {
+                setProfilePhone(user?.phone || '');
+                setProfileBio(user?.bio || '');
+                setShowProfileModal(true);
+              }}
+              className="ml-auto text-xs font-mono text-olive dark:text-sage hover:underline flex items-center gap-1 border border-olive/30 px-2.5 py-1"
+            >
+              <Edit2 className="w-3 h-3" />
+              <span>Edit My Bio & Profile</span>
+            </button>
           </div>
         </div>
 
@@ -258,7 +439,7 @@ export const StudentDashboard: React.FC = () => {
           { key: 'badges', label: 'Rewarding Badges', count: badges.length },
           { key: 'certificates', label: 'Verifiable Certificates', count: certificates.length },
           { key: 'propose', label: 'Propose Event', count: myProposals.length },
-          ...(delegatedEvents.length > 0 ? [{ key: 'delegated', label: 'Delegated Operations', count: delegatedEvents.length }] : []),
+          { key: 'events-organised', label: 'Events Organised', count: delegatedEvents.length },
           { key: 'notices', label: 'Notices & Reminders', count: notifications.length },
         ].map((t) => (
           <button
@@ -378,7 +559,12 @@ export const StudentDashboard: React.FC = () => {
                           <span className="text-xs font-mono text-charcoal-subtle dark:text-cream-subtle">
                             Ref #{reg.id.slice(-6).toUpperCase()}
                           </span>
-                          {reg.attended ? (
+                          {reg.status === 'pending_payment' ? (
+                            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-700 dark:text-amber-400 uppercase font-mono px-2 py-0.5 bg-amber-500/10 border border-amber-500/30">
+                              <Clock className="w-3 h-3 animate-spin" />
+                              <span>Payment / UTR Pending</span>
+                            </span>
+                          ) : reg.attended ? (
                             <span className="inline-flex items-center gap-1 text-[10px] font-bold text-olive dark:text-sage uppercase font-mono px-2 py-0.5 bg-olive/10 dark:bg-sage/10">
                               <CheckCircle2 className="w-3 h-3" />
                               <span>Verified Present</span>
@@ -402,6 +588,24 @@ export const StudentDashboard: React.FC = () => {
 
                       {/* Calendar and Action Buttons */}
                       <div className="flex flex-wrap items-center gap-3 shrink-0">
+                        {reg.status === 'pending_payment' && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const match = upcomingEvents.find((e) => e.id === reg.event_id) || ({
+                                id: reg.event_id,
+                                title: reg.event_title,
+                                is_paid: 1,
+                                fee_amount: 5000,
+                              } as any);
+                              setSelectedEventForPayment(match);
+                            }}
+                            className="btn-editorial-solid text-xs py-1.5 px-3 flex items-center gap-1.5"
+                          >
+                            <CreditCard className="w-3.5 h-3.5" />
+                            <span>Submit 12-Digit UTR</span>
+                          </button>
+                        )}
                         <a
                           href={googleCalUrl}
                           target="_blank"
@@ -675,6 +879,65 @@ export const StudentDashboard: React.FC = () => {
                 />
               </div>
 
+              {/* Optional Entry Fee / UPI Payment Configuration */}
+              <div className="p-4 bg-canvas dark:bg-obsidian border border-charcoal/15 dark:border-cream/15 space-y-3">
+                <label className="flex items-center gap-2 cursor-pointer font-bold text-xs text-charcoal dark:text-cream">
+                  <input
+                    type="checkbox"
+                    checked={propIsPaid}
+                    onChange={(e) => setPropIsPaid(e.target.checked)}
+                    className="rounded-none border-charcoal/30 text-olive dark:text-sage focus:ring-0"
+                  />
+                  <span>Require Optional Entry Fee (Paid Event)</span>
+                </label>
+
+                {propIsPaid && (
+                  <div className="space-y-3 pt-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-[10px] uppercase font-mono text-charcoal-subtle dark:text-cream-subtle mb-1">
+                          Fee (₹ INR) *
+                        </label>
+                        <input
+                          type="number"
+                          min={1}
+                          required
+                          value={propFeeRupees}
+                          onChange={(e) => setPropFeeRupees(Number(e.target.value))}
+                          className="input-editorial text-xs w-full py-1.5"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] uppercase font-mono text-charcoal-subtle dark:text-cream-subtle mb-1">
+                          Your UPI ID (VPA) *
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={propUpiId}
+                          onChange={(e) => setPropUpiId(e.target.value.trim())}
+                          placeholder="e.g. name@okaxis"
+                          className="input-editorial text-xs w-full py-1.5"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label className="block text-[10px] uppercase font-mono text-charcoal-subtle dark:text-cream-subtle mb-1">
+                        Coordinator Beneficiary Name *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={propUpiName}
+                        onChange={(e) => setPropUpiName(e.target.value)}
+                        placeholder="Your full name as registered on UPI"
+                        className="input-editorial text-xs w-full py-1.5"
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+
               <button type="submit" className="btn-editorial-solid text-xs w-full py-2.5">
                 <Send className="w-3.5 h-3.5" />
                 <span>Submit Proposal for Faculty Clearance</span>
@@ -737,100 +1000,230 @@ export const StudentDashboard: React.FC = () => {
         </div>
       )}
 
-      {/* Tab 5: Delegated Operations (If Student is Event Lead) */}
-      {activeTab === 'delegated' && delegatedEvents.length > 0 && (
-        <div className="space-y-8">
-          <div className="p-4 bg-canvas-subtle dark:bg-obsidian-subtle border-l-4 border-olive dark:border-sage">
-            <h3 className="font-serif font-bold text-base text-charcoal dark:text-cream">
-              Delegated Event Coordinator Desk
-            </h3>
-            <p className="text-xs text-charcoal-muted dark:text-cream-muted mt-1">
-              Faculty coordinators have delegated operational responsibility to you for the following events. You can manage registrations, mark spot attendance, and verify attendee check-ins.
+      {/* Tab 5: Events Organised (For Delegated Student Coordinators) */}
+      {activeTab === 'events-organised' && (
+        <div className="space-y-8 animate-fadeIn">
+          <div className="p-5 bg-canvas-subtle dark:bg-obsidian-subtle border-l-4 border-olive dark:border-sage space-y-1">
+            <div className="flex items-center gap-2 text-olive dark:text-sage font-bold font-mono text-xs uppercase tracking-wider">
+              <ShieldCheck className="w-4 h-4" />
+              <span>Student Event Coordinator Workbench</span>
+            </div>
+            <p className="text-xs text-charcoal-muted dark:text-cream-muted font-mono leading-relaxed">
+              When COSMOS Faculty Coordinators or the HOD assign you as a Student Event Coordinator by mentioning your USN (<strong>{user?.usn}</strong>), you gain operational authority to manage participant details, generate AI promotional copy, record spot attendance, auto-issue digital certificates, and digitally file post-event reports.
             </p>
           </div>
 
-          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
-            <span className="text-xs font-mono uppercase tracking-wider text-charcoal-subtle dark:text-cream-subtle">
-              Manage Delegated Event:
-            </span>
-            <select
-              value={selectedDelegatedEventId}
-              onChange={(e) => setSelectedDelegatedEventId(e.target.value)}
-              className="input-editorial text-xs py-1.5 px-3 min-w-[260px]"
-            >
-              {delegatedEvents.map((evt) => (
-                <option key={evt.id} value={evt.id}>
-                  {evt.title} ({evt.category})
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="space-y-4">
-            <div className="flex items-center justify-between border-b editorial-rule pb-3">
+          {delegatedEvents.length === 0 ? (
+            <div className="p-12 text-center border border-dashed border-charcoal/20 dark:border-cream/20 bg-canvas-subtle dark:bg-obsidian-subtle space-y-3">
+              <Users className="w-8 h-8 text-charcoal/40 dark:text-cream/40 mx-auto" />
               <h4 className="font-serif font-bold text-lg text-charcoal dark:text-cream">
-                Spot Attendance Desk: {delegatedEvents.find((e) => e.id === selectedDelegatedEventId)?.title}
+                No Coordinated Events Currently Assigned
               </h4>
-              <span className="text-xs font-mono text-olive dark:text-sage font-bold">
-                Total Registered: {delegatedAttendance.length}
-              </span>
+              <p className="text-xs font-mono text-charcoal-subtle dark:text-cream-subtle max-w-md mx-auto">
+                You are registered as scholar <strong>{user?.full_name}</strong> (USN: <strong>{user?.usn}</strong>).
+                To coordinate an event, contact your COSMOS Faculty Coordinator or propose an event in the &quot;Propose Event&quot; tab.
+              </p>
             </div>
-
-            {delegatedAttendance.length === 0 ? (
-              <div className="p-12 text-center border border-dashed border-charcoal/20 dark:border-cream/20">
-                <p className="text-xs font-mono text-charcoal-muted dark:text-cream-muted">
-                  No registered attendees yet for this event.
-                </p>
-              </div>
-            ) : (
-              <div className="overflow-x-auto border border-charcoal/10 dark:border-cream/10">
-                <table className="w-full text-left text-xs font-mono">
-                  <thead className="bg-canvas-subtle dark:bg-obsidian-subtle border-b editorial-rule uppercase tracking-wider text-[10px] text-charcoal-subtle dark:text-cream-subtle">
-                    <tr>
-                      <th className="p-3">USN</th>
-                      <th className="p-3">Student Name</th>
-                      <th className="p-3">Sem/Sec</th>
-                      <th className="p-3">Status</th>
-                      <th className="p-3 text-right">Attendance Action</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-charcoal/5 dark:divide-cream/5">
-                    {delegatedAttendance.map((att) => (
-                      <tr key={att.id} className="hover:bg-olive/5 dark:hover:bg-sage/5 transition">
-                        <td className="p-3 font-bold text-charcoal dark:text-cream">{att.usn || 'N/A'}</td>
-                        <td className="p-3 font-sans font-medium text-charcoal dark:text-cream">{att.full_name}</td>
-                        <td className="p-3">{att.semester ? `Sem ${att.semester} - ${att.section || ''}` : 'N/A'}</td>
-                        <td className="p-3">
-                          {att.attended ? (
-                            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-olive dark:text-sage uppercase">
-                              <CheckCircle2 className="w-3 h-3" />
-                              <span>Present</span>
-                            </span>
-                          ) : (
-                            <span className="text-[10px] text-charcoal-subtle dark:text-cream-subtle uppercase">
-                              Registered
-                            </span>
-                          )}
-                        </td>
-                        <td className="p-3 text-right">
-                          <button
-                            onClick={() => handleDelegatedAttendanceToggle(att.id, !!att.attended)}
-                            className={`text-[11px] font-mono px-3 py-1 border transition ${
-                              att.attended
-                                ? 'border-red-600/30 text-red-600 dark:text-red-400 hover:bg-red-500/10'
-                                : 'border-olive dark:border-sage text-olive dark:text-sage hover:bg-olive/10 dark:hover:bg-sage/10 font-bold'
-                            }`}
-                          >
-                            {att.attended ? 'Revoke' : 'Mark Present ✓'}
-                          </button>
-                        </td>
-                      </tr>
+          ) : (
+            <div className="space-y-8">
+              {/* Event Selector & Quick Action Bar */}
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 p-5 bg-canvas dark:bg-obsidian border border-charcoal/15 dark:border-cream/15">
+                <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
+                  <span className="text-xs font-mono uppercase tracking-wider text-charcoal-subtle dark:text-cream-subtle font-bold">
+                    Select Event:
+                  </span>
+                  <select
+                    value={selectedDelegatedEventId}
+                    onChange={(e) => setSelectedDelegatedEventId(e.target.value)}
+                    className="input-editorial text-xs py-1.5 px-3 min-w-[280px] font-bold"
+                  >
+                    {delegatedEvents.map((evt) => (
+                      <option key={evt.id} value={evt.id}>
+                        {evt.title} ({evt.category || evt.event_type})
+                      </option>
                     ))}
-                  </tbody>
-                </table>
+                  </select>
+                </div>
+
+                {/* Operations Toolbar */}
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPromoSuggestions(null);
+                      setShowPromoModal(true);
+                    }}
+                    className="btn-editorial-outline text-xs py-1.5 px-3 flex items-center gap-1.5"
+                  >
+                    <Wand2 className="w-3.5 h-3.5 text-olive dark:text-sage" />
+                    <span>AI Promo Generator</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleOpenReportEditor}
+                    className="btn-editorial-outline text-xs py-1.5 px-3 flex items-center gap-1.5"
+                  >
+                    <FileText className="w-3.5 h-3.5 text-olive dark:text-sage" />
+                    <span>Post-Event Report</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      loadDelegatedPayments(selectedDelegatedEventId);
+                      setShowPaymentsModal(true);
+                    }}
+                    className="btn-editorial-outline text-xs py-1.5 px-3 flex items-center gap-1.5"
+                  >
+                    <CreditCard className="w-3.5 h-3.5 text-olive dark:text-sage" />
+                    <span>UPI Payments & UTR</span>
+                    {delegatedPaymentMetrics && delegatedPaymentMetrics.under_review > 0 && (
+                      <span className="px-1.5 py-0.2 bg-red-600 text-white text-[9px] font-bold">
+                        {delegatedPaymentMetrics.under_review}
+                      </span>
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleAutoIssueCertificates}
+                    disabled={autoIssuingCerts}
+                    className="btn-editorial-solid text-xs py-1.5 px-3 flex items-center gap-1.5"
+                  >
+                    <Award className="w-3.5 h-3.5" />
+                    <span>{autoIssuingCerts ? 'Issuing...' : 'Auto-Issue Certificates'}</span>
+                  </button>
+                </div>
               </div>
-            )}
-          </div>
+
+              {/* Event Summary Details */}
+              {(() => {
+                const currentEvt = delegatedEvents.find((e) => e.id === selectedDelegatedEventId);
+                if (!currentEvt) return null;
+                return (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 dark:border-cream/15 p-6">
+                    <div className="space-y-3">
+                      <div>
+                        <span className="text-[10px] font-mono uppercase bg-olive/10 text-olive dark:text-sage px-2 py-0.5 font-bold">
+                          {currentEvt.category} • {currentEvt.event_type || 'Symposium'} • {currentEvt.event_mode || 'Offline'}
+                        </span>
+                        <h4 className="font-serif font-bold text-xl text-charcoal dark:text-cream mt-1">
+                          {currentEvt.title}
+                        </h4>
+                      </div>
+                      <div className="text-xs font-mono text-charcoal-subtle dark:text-cream-subtle space-y-1">
+                        <div><strong>Venue:</strong> {currentEvt.venue || 'To Be Announced'}</div>
+                        <div><strong>Date & Time:</strong> {new Date(currentEvt.start_time).toLocaleString()}</div>
+                        <div><strong>Reminders:</strong> {currentEvt.reminder_timing || '24h and 2h before start'}</div>
+                        <div><strong>Prizes & Rewards:</strong> {currentEvt.prizes_rewards || 'Participation Badges & Credentials'}</div>
+                      </div>
+                    </div>
+
+                    <div className="space-y-3 text-xs font-mono">
+                      <div>
+                        <span className="font-bold text-charcoal dark:text-cream block">Participant Details (Public):</span>
+                        <p className="text-charcoal-muted dark:text-cream-muted mt-0.5 line-clamp-3">
+                          {currentEvt.participant_details || currentEvt.description}
+                        </p>
+                      </div>
+                      <div>
+                        <span className="font-bold text-charcoal dark:text-cream block">Documentation Format (Internal Protocol):</span>
+                        <p className="text-charcoal-muted dark:text-cream-muted mt-0.5 line-clamp-3 italic">
+                          {currentEvt.documentation_format || 'Standard COSMOS forum documentation format.'}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* Spot Attendance Checklist */}
+              <div className="space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b editorial-rule pb-3">
+                  <div>
+                    <h4 className="font-serif font-bold text-lg text-charcoal dark:text-cream">
+                      Attendee Check-In & Spot Attendance Desk
+                    </h4>
+                    <span className="text-xs font-mono text-olive dark:text-sage font-bold">
+                      Verified Present: {delegatedAttendance.filter((a) => a.attended).length} / {delegatedAttendance.length} Registered
+                    </span>
+                  </div>
+
+                  <input
+                    type="text"
+                    value={attendanceFilter}
+                    onChange={(e) => setAttendanceFilter(e.target.value)}
+                    placeholder="Search attendee by USN or Name..."
+                    className="input-editorial text-xs py-1.5 px-3 min-w-[240px]"
+                  />
+                </div>
+
+                {delegatedAttendance.length === 0 ? (
+                  <div className="p-8 text-center border border-dashed border-charcoal/20 dark:border-cream/20">
+                    <p className="text-xs font-mono text-charcoal-muted dark:text-cream-muted">
+                      No registered attendees yet for this event.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto border border-charcoal/10 dark:border-cream/10 bg-canvas dark:bg-obsidian">
+                    <table className="w-full text-left text-xs font-mono">
+                      <thead className="bg-canvas-subtle dark:bg-obsidian-subtle border-b editorial-rule uppercase tracking-wider text-[10px] text-charcoal-subtle dark:text-cream-subtle font-bold">
+                        <tr>
+                          <th className="p-3">USN</th>
+                          <th className="p-3">Scholar Name</th>
+                          <th className="p-3">Sem & Sec</th>
+                          <th className="p-3">Attendance Verification</th>
+                          <th className="p-3 text-right">Check-In Action</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-charcoal/5 dark:divide-cream/5 text-[11px]">
+                        {delegatedAttendance
+                          .filter((att) =>
+                            !attendanceFilter.trim() ||
+                            att.usn?.toLowerCase().includes(attendanceFilter.toLowerCase()) ||
+                            att.full_name?.toLowerCase().includes(attendanceFilter.toLowerCase()) ||
+                            att.student_name?.toLowerCase().includes(attendanceFilter.toLowerCase())
+                          )
+                          .map((att) => (
+                            <tr key={att.id} className="hover:bg-olive/5 dark:hover:bg-sage/5 transition">
+                              <td className="p-3 font-bold text-olive dark:text-sage">{att.usn || 'N/A'}</td>
+                              <td className="p-3 font-sans font-medium text-charcoal dark:text-cream">{att.student_name || att.full_name}</td>
+                              <td className="p-3">{att.semester ? `Sem ${att.semester} - ${att.section || ''}` : 'N/A'}</td>
+                              <td className="p-3">
+                                {att.attended ? (
+                                  <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-950/20 px-2 py-0.5 border border-emerald-500/30">
+                                    <CheckCircle2 className="w-3 h-3" />
+                                    <span>Verified Present</span>
+                                  </span>
+                                ) : (
+                                  <span className="text-[10px] text-charcoal-subtle dark:text-cream-subtle uppercase">
+                                    Pending Check-in
+                                  </span>
+                                )}
+                              </td>
+                              <td className="p-3 text-right">
+                                <button
+                                  type="button"
+                                  onClick={() => handleDelegatedAttendanceToggle(att.id, !!att.attended)}
+                                  className={`text-[10px] font-mono px-3 py-1 border transition ${
+                                    att.attended
+                                      ? 'border-red-600/30 text-red-600 dark:text-red-400 hover:bg-red-500/10'
+                                      : 'border-olive dark:border-sage text-olive dark:text-sage hover:bg-olive/10 font-bold'
+                                  }`}
+                                >
+                                  {att.attended ? 'Revoke' : 'Mark Present ✓'}
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -877,6 +1270,437 @@ export const StudentDashboard: React.FC = () => {
           )}
         </div>
       )}
+      {/* MODAL 1: SCHOLAR PROFILE EDIT */}
+      {showProfileModal && (
+        <div className="fixed inset-0 bg-charcoal/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+          <div className="bg-canvas dark:bg-obsidian border border-charcoal/20 dark:border-cream/20 max-w-md w-full p-6 space-y-4 shadow-xl">
+            <div className="flex items-center justify-between border-b editorial-rule pb-3">
+              <h3 className="font-serif font-bold text-lg text-charcoal dark:text-cream">
+                Edit Scholar Profile Details
+              </h3>
+              <button onClick={() => setShowProfileModal(false)} className="text-charcoal/50 hover:text-charcoal">✕</button>
+            </div>
+
+            <form onSubmit={handleUpdateProfile} className="space-y-4">
+              <div>
+                <label className="block text-xs font-mono uppercase text-charcoal mb-1 font-bold">University Seat Number (USN)</label>
+                <div className="p-2.5 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/20 text-xs font-mono font-bold text-olive dark:text-sage">
+                  {user?.usn || 'N/A'} (Fixed Roster Record)
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-mono uppercase text-charcoal mb-1 font-bold">Institutional Email</label>
+                <div className="p-2.5 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/20 text-xs font-mono text-charcoal/60 dark:text-cream/60">
+                  {user?.email}
+                </div>
+                <span className="text-[10px] font-mono text-charcoal/50 dark:text-cream/50 mt-0.5 block">
+                  To change your verified email address, please contact your COSMOS Faculty Coordinator.
+                </span>
+              </div>
+
+              <div>
+                <label className="block text-xs font-mono uppercase text-charcoal mb-1 font-bold">Phone Number</label>
+                <input
+                  type="tel"
+                  value={profilePhone}
+                  onChange={(e) => setProfilePhone(e.target.value)}
+                  placeholder="e.g. 9845011001"
+                  className="w-full px-3 py-2 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/20 text-xs font-mono"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-mono uppercase text-charcoal mb-1 font-bold">Brief Bio & Technical Passions</label>
+                <textarea
+                  rows={3}
+                  value={profileBio}
+                  onChange={(e) => setProfileBio(e.target.value)}
+                  placeholder="Systems programming, machine learning, competitive coding..."
+                  className="w-full px-3 py-2 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/20 text-xs font-mono resize-none"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowProfileModal(false)}
+                  className="px-3 py-1.5 text-xs font-mono uppercase border border-charcoal/20"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingProfile}
+                  className="btn-editorial-solid text-xs py-1.5 px-4"
+                >
+                  {savingProfile ? 'Saving...' : 'Save Profile'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 2: AI PROMOTIONAL TEXT GENERATOR */}
+      {showPromoModal && (
+        <div className="fixed inset-0 bg-charcoal/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+          <div className="bg-canvas dark:bg-obsidian border border-charcoal/20 dark:border-cream/20 max-w-2xl w-full p-6 space-y-5 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b editorial-rule pb-3">
+              <div className="flex items-center gap-2">
+                <Wand2 className="w-4 h-4 text-olive dark:text-sage" />
+                <h3 className="font-serif font-bold text-lg text-charcoal dark:text-cream">
+                  AI Promotional Broadcast Synthesizer
+                </h3>
+              </div>
+              <button onClick={() => setShowPromoModal(false)} className="text-charcoal/50 hover:text-charcoal">✕</button>
+            </div>
+
+            <p className="text-xs font-mono text-charcoal-subtle dark:text-cream-subtle leading-relaxed">
+              Generate compelling multi-channel event announcement copy instantly. Tailored for social media, formal department notices, and student WhatsApp broadcast groups.
+            </p>
+
+            <div className="space-y-3">
+              <div>
+                <label className="block text-[11px] font-mono uppercase text-charcoal mb-1 font-bold">
+                  Additional Tone or Focus Instruction (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={promoPrompt}
+                  onChange={(e) => setPromoPrompt(e.target.value)}
+                  placeholder="e.g., Emphasize cash prizes, hands-on lab seats, and open registration deadline..."
+                  className="w-full px-3 py-2 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/20 text-xs font-mono"
+                />
+              </div>
+
+              <button
+                type="button"
+                onClick={handleGeneratePromo}
+                disabled={generatingPromo}
+                className="btn-editorial-solid text-xs py-2 px-5 flex items-center gap-2 w-full justify-center"
+              >
+                <Wand2 className="w-3.5 h-3.5" />
+                <span>{generatingPromo ? 'Synthesizing Announcement Copy...' : 'Generate AI Broadcast Variants'}</span>
+              </button>
+            </div>
+
+            {promoSuggestions && (
+              <div className="space-y-4 pt-4 border-t border-charcoal/10 dark:border-cream/10">
+                <div className="p-4 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-mono uppercase font-bold text-olive dark:text-sage">
+                      Style A: Catchy Social Announcement
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard.writeText(promoSuggestions.catchy_social);
+                        alert('Copied Catchy Social announcement to clipboard!');
+                      }}
+                      className="text-xs font-mono text-charcoal/70 hover:text-charcoal flex items-center gap-1"
+                    >
+                      <Copy className="w-3 h-3" />
+                      <span>Copy</span>
+                    </button>
+                  </div>
+                  <pre className="text-xs font-mono text-charcoal dark:text-cream whitespace-pre-wrap leading-relaxed">
+                    {promoSuggestions.catchy_social}
+                  </pre>
+                </div>
+
+                <div className="p-4 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-mono uppercase font-bold text-olive dark:text-sage">
+                      Style B: Official Department Circular
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard.writeText(promoSuggestions.official_circular);
+                        alert('Copied Official Circular to clipboard!');
+                      }}
+                      className="text-xs font-mono text-charcoal/70 hover:text-charcoal flex items-center gap-1"
+                    >
+                      <Copy className="w-3 h-3" />
+                      <span>Copy</span>
+                    </button>
+                  </div>
+                  <pre className="text-xs font-mono text-charcoal dark:text-cream whitespace-pre-wrap leading-relaxed">
+                    {promoSuggestions.official_circular}
+                  </pre>
+                </div>
+
+                <div className="p-4 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-mono uppercase font-bold text-olive dark:text-sage">
+                      Style C: WhatsApp Student Broadcast
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard.writeText(promoSuggestions.whatsapp_broadcast);
+                        alert('Copied WhatsApp Broadcast to clipboard!');
+                      }}
+                      className="text-xs font-mono text-charcoal/70 hover:text-charcoal flex items-center gap-1"
+                    >
+                      <Copy className="w-3 h-3" />
+                      <span>Copy</span>
+                    </button>
+                  </div>
+                  <pre className="text-xs font-mono text-charcoal dark:text-cream whitespace-pre-wrap leading-relaxed">
+                    {promoSuggestions.whatsapp_broadcast}
+                  </pre>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 3: POST-EVENT REPORT EDITOR */}
+      {showReportModal && (
+        <div className="fixed inset-0 bg-charcoal/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+          <div className="bg-canvas dark:bg-obsidian border border-charcoal/20 dark:border-cream/20 max-w-3xl w-full p-6 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b editorial-rule pb-3">
+              <div>
+                <h3 className="font-serif font-bold text-lg text-charcoal dark:text-cream">
+                  Post-Event Report Preparation & Filing
+                </h3>
+                <span className="text-xs font-mono text-charcoal-subtle dark:text-cream-subtle">
+                  Official template provided by COSMOS Faculty Coordinator
+                </span>
+              </div>
+              <button onClick={() => setShowReportModal(false)} className="text-charcoal/50 hover:text-charcoal">✕</button>
+            </div>
+
+            {loadingTemplate ? (
+              <div className="py-12 text-center font-mono text-xs text-charcoal-subtle">Loading coordinator template...</div>
+            ) : (
+              <form onSubmit={handleSubmitPostReport} className="space-y-4">
+                <div className="p-3 bg-olive/10 border border-olive/20 text-xs font-mono text-charcoal dark:text-cream leading-relaxed">
+                  Review the auto-prepared report below. You may edit any paragraph, attendee insights, or photographic remarks before digitally filing the document. Submitting will immediately notify the faculty coordinator.
+                </div>
+
+                <div>
+                  <label className="block text-xs font-mono uppercase text-charcoal dark:text-cream mb-1 font-bold">
+                    Official Post-Event Documentation
+                  </label>
+                  <textarea
+                    rows={12}
+                    required
+                    value={reportContent}
+                    onChange={(e) => setReportContent(e.target.value)}
+                    className="w-full p-3 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/20 text-xs font-mono leading-relaxed"
+                  />
+                </div>
+
+                <div className="flex justify-end gap-3 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowReportModal(false)}
+                    className="px-4 py-2 text-xs font-mono uppercase border border-charcoal/20"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={submittingReport}
+                    className="btn-editorial-solid text-xs py-2 px-6 flex items-center gap-2"
+                  >
+                    <Save className="w-3.5 h-3.5" />
+                    <span>{submittingReport ? 'Digitally Filing Report...' : 'File Report & Notify Faculty Coordinator'}</span>
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 4: DELEGATED EVENT PAYMENTS & UTR RECONCILIATION */}
+      {showPaymentsModal && (
+        <div className="fixed inset-0 bg-charcoal/70 backdrop-blur-sm flex items-center justify-center p-4 z-50 animate-fadeIn">
+          <div className="bg-canvas dark:bg-obsidian border border-charcoal/20 dark:border-cream/20 max-w-4xl w-full p-6 space-y-6 shadow-2xl max-h-[90vh] overflow-y-auto text-left">
+            <div className="flex items-center justify-between border-b editorial-rule pb-3">
+              <div className="flex items-center gap-2">
+                <CreditCard className="w-5 h-5 text-olive dark:text-sage" />
+                <h3 className="font-serif font-bold text-xl text-charcoal dark:text-cream">
+                  UPI Payments & 12-Digit UTR Reconciliation
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowPaymentsModal(false)}
+                className="text-xs font-mono px-2 py-1 hover:bg-charcoal/10 dark:hover:bg-cream/10 text-charcoal dark:text-cream"
+              >
+                ✕ Close
+              </button>
+            </div>
+
+            {/* Metrics */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div className="p-3 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/10 dark:border-cream/10">
+                <span className="text-[10px] font-mono uppercase text-charcoal-subtle dark:text-cream-subtle block">Collected</span>
+                <span className="font-serif text-xl font-bold text-olive dark:text-sage">
+                  ₹{delegatedPaymentMetrics ? (delegatedPaymentMetrics.total_collected_paise / 100).toFixed(2) : '0.00'}
+                </span>
+              </div>
+              <div className="p-3 bg-amber-500/10 border border-amber-500/20">
+                <span className="text-[10px] font-mono uppercase text-amber-700 dark:text-amber-400 block">Under Review</span>
+                <span className="font-serif text-xl font-bold text-amber-700 dark:text-amber-400">
+                  {delegatedPaymentMetrics?.under_review || 0}
+                </span>
+              </div>
+              <div className="p-3 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/10 dark:border-cream/10">
+                <span className="text-[10px] font-mono uppercase text-charcoal-subtle dark:text-cream-subtle block">Confirmed</span>
+                <span className="font-serif text-xl font-bold text-charcoal dark:text-cream">
+                  {delegatedPaymentMetrics?.confirmed || 0}
+                </span>
+              </div>
+              <div className="p-3 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/10 dark:border-cream/10">
+                <span className="text-[10px] font-mono uppercase text-charcoal-subtle dark:text-cream-subtle block">Rejected</span>
+                <span className="font-serif text-xl font-bold text-red-600 dark:text-red-400">
+                  {delegatedPaymentMetrics?.rejected || 0}
+                </span>
+              </div>
+            </div>
+
+            {/* Filter */}
+            <div className="flex items-center gap-2 border-b editorial-rule pb-2 text-xs font-mono">
+              <span className="text-charcoal-subtle dark:text-cream-subtle uppercase text-[10px]">Filter:</span>
+              {['all', 'UNDER_REVIEW', 'CONFIRMED', 'PENDING', 'REJECTED'].map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  onClick={() => {
+                    setDelegatedPaymentFilter(f);
+                    loadDelegatedPayments(selectedDelegatedEventId, f);
+                  }}
+                  className={`px-2.5 py-0.5 text-xs uppercase ${
+                    delegatedPaymentFilter === f
+                      ? 'bg-olive text-canvas dark:bg-sage dark:text-obsidian font-bold'
+                      : 'bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 dark:border-cream/15 text-charcoal dark:text-cream'
+                  }`}
+                >
+                  {f.replace('_', ' ')}
+                </button>
+              ))}
+            </div>
+
+            {/* Table */}
+            {delegatedPayments.length === 0 ? (
+              <div className="p-8 text-center border border-dashed border-charcoal/20 font-mono text-xs text-charcoal-subtle dark:text-cream-subtle">
+                No payment records found matching this status filter.
+              </div>
+            ) : (
+              <div className="overflow-x-auto border border-charcoal/15 dark:border-cream/15">
+                <table className="w-full text-left text-xs font-mono">
+                  <thead className="bg-canvas-subtle dark:bg-obsidian-subtle border-b border-charcoal/15 dark:border-cream/15 text-[10px] uppercase text-charcoal-subtle dark:text-cream-subtle">
+                    <tr>
+                      <th className="p-2.5">Student / USN</th>
+                      <th className="p-2.5">Amount</th>
+                      <th className="p-2.5">12-Digit UTR</th>
+                      <th className="p-2.5">Proof</th>
+                      <th className="p-2.5">Status</th>
+                      <th className="p-2.5 text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-charcoal/10 dark:divide-cream/10">
+                    {delegatedPayments.map((p) => (
+                      <tr key={p.id} className="hover:bg-canvas-subtle dark:hover:bg-obsidian-subtle">
+                        <td className="p-2.5">
+                          <div className="font-bold text-charcoal dark:text-cream">{p.student_name}</div>
+                          <div className="text-[10px] text-charcoal-subtle dark:text-cream-subtle">{p.usn}</div>
+                        </td>
+                        <td className="p-2.5 font-bold text-charcoal dark:text-cream">₹{(p.amount / 100).toFixed(2)}</td>
+                        <td className="p-2.5">
+                          <span className="bg-canvas dark:bg-obsidian px-1.5 py-0.5 border border-charcoal/10 dark:border-cream/10 font-bold text-charcoal dark:text-cream">
+                            {p.transaction_ref || 'Awaiting'}
+                          </span>
+                        </td>
+                        <td className="p-2.5">
+                          {p.proof_doc_id ? (
+                            <button
+                              type="button"
+                              onClick={() => setDelegatedProofPreviewDocId(p.proof_doc_id || null)}
+                              className="text-olive dark:text-sage underline hover:opacity-80 flex items-center gap-1"
+                            >
+                              <Eye className="w-3 h-3" />
+                              <span>View Receipt</span>
+                            </button>
+                          ) : (
+                            <span className="text-charcoal-subtle dark:text-cream-subtle italic">None</span>
+                          )}
+                        </td>
+                        <td className="p-2.5">
+                          <span className={`px-1.5 py-0.5 text-[9px] uppercase font-bold ${
+                            p.payment_status === 'CONFIRMED'
+                              ? 'bg-olive text-canvas dark:bg-sage dark:text-obsidian'
+                              : p.payment_status === 'UNDER_REVIEW'
+                              ? 'bg-amber-500/20 text-amber-700 dark:text-amber-400'
+                              : 'bg-charcoal/10 dark:bg-cream/10 text-charcoal dark:text-cream'
+                          }`}>
+                            {p.payment_status}
+                          </span>
+                        </td>
+                        <td className="p-2.5 text-right">
+                          {p.payment_status === 'UNDER_REVIEW' || p.payment_status === 'PENDING' ? (
+                            <div className="flex items-center justify-end gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => handleDelegatedVerifyPayment(p.id, 'CONFIRM')}
+                                className="px-2 py-0.5 bg-olive text-canvas dark:bg-sage dark:text-obsidian text-[10px] font-bold"
+                              >
+                                Approve
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDelegatedVerifyPayment(p.id, 'REJECT', 'UTR reference could not be verified.')}
+                                className="px-2 py-0.5 border border-red-500/30 text-red-600 dark:text-red-400 text-[10px] font-bold"
+                              >
+                                Reject
+                              </button>
+                            </div>
+                          ) : (
+                            <span className="text-[10px] text-charcoal-subtle dark:text-cream-subtle font-mono">Reconciled</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Delegated Proof Preview Modal */}
+      {delegatedProofPreviewDocId && (
+        <div
+          className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 z-50 animate-fadeIn"
+          onClick={() => setDelegatedProofPreviewDocId(null)}
+        >
+          <div className="max-w-xl w-full bg-canvas dark:bg-obsidian border border-charcoal/20 dark:border-cream/20 p-4 space-y-3" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between border-b editorial-rule pb-2">
+              <span className="font-serif font-bold text-sm text-charcoal dark:text-cream">Receipt Screenshot Proof</span>
+              <button onClick={() => setDelegatedProofPreviewDocId(null)} className="text-charcoal dark:text-cream">✕ Close</button>
+            </div>
+            <div className="flex items-center justify-center bg-black/30 p-2 max-h-[60vh] overflow-auto">
+              <img src={api.getDocumentFileUrl(delegatedProofPreviewDocId)} alt="Proof Screenshot" className="max-w-full max-h-[55vh] object-contain" />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 5: SUBMIT UTR FOR REGISTERED PASS */}
+      <RegisterModal
+        event={selectedEventForPayment}
+        isOpen={!!selectedEventForPayment}
+        onClose={() => setSelectedEventForPayment(null)}
+        onSuccess={() => loadStudentData()}
+      />
     </div>
   );
 };

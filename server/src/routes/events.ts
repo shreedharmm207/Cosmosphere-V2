@@ -5,6 +5,7 @@ import { requireAuth, requirePermission } from '../middleware/rbac.js';
 import { recordAudit } from '../middleware/audit.js';
 import { handleRegistration } from './registrations.js';
 import { UPLOAD_LIMITS } from '../config/uploadLimits.js';
+import { memoryCache } from '../utils/cache.js';
 
 export const eventsRouter = new Hono();
 
@@ -43,10 +44,16 @@ const eventSchema = z.object({
 
 // 1. LIST EVENTS
 eventsRouter.get('/', async (c) => {
-  const db = getDb();
   const category = c.req.query('category');
   const status = c.req.query('status');
 
+  const cacheKey = `events_${category || 'all'}_${status || 'all'}`;
+  const cached = memoryCache.get<any[]>(cacheKey);
+  if (cached) {
+    return c.json({ events: cached, cached: true });
+  }
+
+  const db = getDb();
   let sql = 'SELECT * FROM events WHERE 1=1';
   const params: any[] = [];
 
@@ -64,6 +71,7 @@ eventsRouter.get('/', async (c) => {
   sql += ' ORDER BY start_time ASC';
 
   const events = db.prepare(sql).all(...params);
+  memoryCache.set(cacheKey, events, 30, 'events'); // 30-second TTL
   return c.json({ events });
 });
 
@@ -147,7 +155,22 @@ eventsRouter.post('/', requireAuth(), requirePermission('events:write'), async (
       details: { title, slug, max_capacity, is_paid: isPaidVal, fee_amount: feePaise },
     });
 
+    // Auto-broadcast in-app notice for newly scheduled event
+    const notifCategory = category.toLowerCase() === 'cultural' ? 'cultural' : category.toLowerCase() === 'sports' ? 'sports' : 'event';
+    db.prepare(`
+      INSERT INTO notifications (id, title, message, category, target_audience, event_id, created_by)
+      VALUES (?, ?, ?, ?, 'all', ?, ?)
+    `).run(
+      `notif_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+      `New ${category} Assembly: ${title}`,
+      `Registrations are now open for "${title}" at ${venue}. Check eligibility and secure your pass.`,
+      notifCategory,
+      eventId,
+      user.id
+    );
+
     const created = db.prepare('SELECT * FROM events WHERE id = ?').get(eventId);
+    memoryCache.invalidateTag('events');
     return c.json({ message: 'Event created successfully', event: created }, 201);
   } catch (err: any) {
     return c.json({ error: 'Failed to create event', message: err.message }, 500);
@@ -249,6 +272,7 @@ eventsRouter.put('/:id', requireAuth(), requirePermission('events:write'), async
     });
 
     const updated = db.prepare('SELECT * FROM events WHERE id = ?').get(id);
+    memoryCache.invalidateTag('events');
     return c.json({ message: 'Event updated successfully', event: updated });
   } catch (err: any) {
     return c.json({ error: 'Failed to update event', message: err.message }, 500);
@@ -367,7 +391,7 @@ eventsRouter.patch('/:id/approval', requireAuth(), async (c) => {
     return c.json({ error: "Decision must be 'approved' or 'rejected'" }, 400);
   }
 
-  const event = db.prepare('SELECT id, title, proposed_by FROM events WHERE id = ?').get(eventId) as any;
+  const event = db.prepare('SELECT id, title, category, proposed_by FROM events WHERE id = ?').get(eventId) as any;
   if (!event) {
     return c.json({ error: 'Event proposal not found' }, 404);
   }
@@ -378,15 +402,17 @@ eventsRouter.patch('/:id/approval', requireAuth(), async (c) => {
     WHERE id = ?
   `).run(decision, reason || null, decision === 'approved' ? 'upcoming' : 'cancelled', eventId);
 
-  // If approved, create a notification
+  // If approved, create a notification with matching category
   if (decision === 'approved') {
+    const notifCategory = event.category?.toLowerCase() === 'cultural' ? 'cultural' : event.category?.toLowerCase() === 'sports' ? 'sports' : 'event';
     db.prepare(`
       INSERT INTO notifications (id, title, message, category, target_audience, event_id, created_by)
-      VALUES (?, ?, ?, 'event', 'all', ?, ?)
+      VALUES (?, ?, ?, ?, 'all', ?, ?)
     `).run(
-      `notif_${Date.now()}`,
-      `New Approved Event: ${event.title}`,
-      `Student-proposed event "${event.title}" has been approved by faculty coordinators and is now open for registrations!`,
+      `notif_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+      `New Approved ${event.category || 'Departmental'} Assembly: ${event.title}`,
+      `Student-proposed ${event.category || 'department'} event "${event.title}" has been approved by faculty coordinators and is now open for registrations!`,
+      notifCategory,
       eventId,
       user.id
     );
@@ -1024,7 +1050,7 @@ eventsRouter.get('/:id/payments/export', requireAuth(), async (c) => {
 });
 
 // ==========================================
-// 17. COMPLETED EVENT CREATIVE GALLERY & HIGHLIGHTS
+// 17. COMPLETED EVENT CREATIVE GALLERY & RETROSPECTIVE STUDIO
 // ==========================================
 eventsRouter.post('/:id/gallery', requireAuth(), async (c) => {
   const eventId = c.req.param('id');
@@ -1035,30 +1061,109 @@ eventsRouter.post('/:id/gallery', requireAuth(), async (c) => {
   const isStudentCoord = db.prepare('SELECT id FROM event_coordinators WHERE event_id = ? AND user_id = ?').get(eventId, user.id);
 
   if (!isStaff && !isStudentCoord) {
-    return c.json({ error: 'Unauthorized: Coordinator access required to manage gallery.' }, 403);
+    return c.json({ error: 'Unauthorized: Coordinator access required to manage retrospective gallery.' }, 403);
   }
 
   try {
-    const { gallery } = await c.req.json();
-    if (!Array.isArray(gallery)) {
-      return c.json({ error: 'Gallery must be an array of image entries.' }, 400);
+    const body = await c.req.json();
+    const { gallery, poster_url, promotional_text, post_event_report } = body;
+
+    if (gallery !== undefined) {
+      if (!Array.isArray(gallery)) {
+        return c.json({ error: 'Gallery must be an array of image entries.' }, 400);
+      }
+      if (gallery.length > UPLOAD_LIMITS.EVENT_GALLERY_PHOTO.maxPhotosPerEvent) {
+        return c.json({
+          error: `Cannot upload more than ${UPLOAD_LIMITS.EVENT_GALLERY_PHOTO.maxPhotosPerEvent} retrospective photos per event.`
+        }, 400);
+      }
     }
 
-    if (gallery.length > UPLOAD_LIMITS.EVENT_GALLERY_PHOTO.maxPhotosPerEvent) {
-      return c.json({
-        error: `Cannot upload more than ${UPLOAD_LIMITS.EVENT_GALLERY_PHOTO.maxPhotosPerEvent} retrospective photos per event.`
-      }, 400);
+    const updates: string[] = ["updated_at = datetime('now')"];
+    const params: any[] = [];
+
+    if (gallery !== undefined) {
+      updates.push('event_gallery = ?');
+      params.push(JSON.stringify(gallery));
+    }
+    if (poster_url !== undefined) {
+      updates.push('poster_url = ?');
+      params.push(poster_url);
+    }
+    if (promotional_text !== undefined) {
+      updates.push('promotional_text = ?');
+      params.push(promotional_text);
+    }
+    if (post_event_report !== undefined) {
+      updates.push('post_event_report = ?');
+      params.push(post_event_report);
     }
 
-    db.prepare(`
-      UPDATE events
-      SET event_gallery = ?, updated_at = datetime('now')
-      WHERE id = ?
-    `).run(JSON.stringify(gallery), eventId);
+    params.push(eventId);
+    db.prepare(`UPDATE events SET ${updates.join(', ')} WHERE id = ?`).run(...params);
 
-    return c.json({ message: 'Event gallery updated successfully.', gallery });
+    const updated = db.prepare(`
+      SELECT id, title, slug, category, poster_url, promotional_text, event_gallery, post_event_report, status
+      FROM events WHERE id = ?
+    `).get(eventId) as any;
+
+    return c.json({
+      message: 'Event retrospective gallery & promotional assets updated successfully.',
+      event: updated,
+      gallery: updated?.event_gallery ? JSON.parse(updated.event_gallery) : [],
+    });
   } catch (err: any) {
     return c.json({ error: 'Failed to update gallery', message: err.message }, 500);
+  }
+});
+
+// Broadcast notice / reminder from coordinator to event participants
+eventsRouter.post('/:id/broadcast-notice', requireAuth(), async (c) => {
+  const eventId = c.req.param('id');
+  const user = c.get('user')!;
+  const db = getDb();
+
+  const isStaff = user.roles.some((r: string) => ['super_admin', 'admin', 'faculty_coordinator'].includes(r));
+  const isStudentCoord = db.prepare('SELECT id FROM event_coordinators WHERE event_id = ? AND user_id = ?').get(eventId, user.id);
+
+  if (!isStaff && !isStudentCoord) {
+    return c.json({ error: 'Unauthorized: Coordinator access required to broadcast notices.' }, 403);
+  }
+
+  try {
+    const { title, message, target_audience = 'all' } = await c.req.json();
+    if (!title || !message) {
+      return c.json({ error: 'Title and message are required.' }, 400);
+    }
+
+    const event = db.prepare('SELECT title, category FROM events WHERE id = ?').get(eventId) as any;
+    if (!event) {
+      return c.json({ error: 'Event not found.' }, 404);
+    }
+
+    const notifCategory = event.category?.toLowerCase() === 'cultural'
+      ? 'cultural'
+      : event.category?.toLowerCase() === 'sports'
+      ? 'sports'
+      : 'event';
+
+    const notifId = `notif_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+    db.prepare(`
+      INSERT INTO notifications (id, title, message, category, target_audience, event_id, created_by)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      notifId,
+      `[${event.title}] ${title}`,
+      message,
+      notifCategory,
+      target_audience,
+      eventId,
+      user.id
+    );
+
+    return c.json({ message: 'Event broadcast notice transmitted successfully to scholars.' });
+  } catch (err: any) {
+    return c.json({ error: 'Failed to broadcast event notice', message: err.message }, 500);
   }
 });
 

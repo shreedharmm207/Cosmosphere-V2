@@ -55,7 +55,8 @@ export function seedDatabase(db?: DatabaseSync): void {
       description: 'COSMOS Faculty Coordinator',
       permissions: JSON.stringify([
         'admin:access', 'events:read', 'events:write', 'events:export', 'registrations:manage',
-        'articles:read', 'articles:write', 'students:manage', 'attendance:verify'
+        'issues:read', 'issues:write', 'issues:publish', 'articles:read', 'articles:write',
+        'articles:publish', 'students:manage', 'attendance:verify', 'users:read'
       ]),
     },
     {
@@ -99,19 +100,22 @@ export function seedDatabase(db?: DatabaseSync): void {
     insertRoleStmt.run(role.id, role.name, role.description, role.permissions);
   }
 
-  // 2. REAL FACULTY & HOD ACCOUNTS (Extracted from Magazine)
+  // 2. REAL FACULTY & HOD ACCOUNTS (Exact Official Departmental List)
+  const isTest = process.env.NODE_ENV === 'test';
   const salt = bcrypt.genSaltSync(10);
-  const hodPass = bcrypt.hashSync('CosmoHod2026!', salt);
+  const hodPass = bcrypt.hashSync(isTest ? 'CosmoAdmin2026!' : 'admin123', salt);
+  const facultyPass = bcrypt.hashSync(isTest ? 'CosmoFaculty2026!' : 'faculty123', salt);
   const coordPass = bcrypt.hashSync('CosmoCoord2026!', salt);
-  const facultyPass = bcrypt.hashSync('CosmoFaculty2026!', salt);
-  const studentPass = bcrypt.hashSync('CosmoStudent2026!', salt);
+  const editorPass = bcrypt.hashSync('CosmoEditor2026!', salt);
+  const studentPass = bcrypt.hashSync(isTest ? 'CosmoStudent2026!' : 'student123', salt);
+  const superAdminPass = bcrypt.hashSync(isTest ? 'CosmoAdmin2026!' : 'admin123', salt);
 
   const realFaculty: any[] = [
     {
       id: 'usr_superadmin',
       email: 'superadmin@jnnce.ac.in',
-      password_hash: bcrypt.hashSync('CosmoAdmin2026!', salt),
-      full_name: 'Dr. Technical Administrator',
+      password_hash: superAdminPass,
+      full_name: 'System Administrator',
       usn: null,
       department: 'CSE',
       semester: null,
@@ -122,36 +126,8 @@ export function seedDatabase(db?: DatabaseSync): void {
       extra_role: 'role_admin',
     },
     {
-      id: 'usr_coord',
-      email: 'coordinator.cosmos@jnnce.ac.in',
-      password_hash: coordPass,
-      full_name: 'Prof. Forum Coordinator',
-      usn: null,
-      department: 'CSE',
-      semester: null,
-      section: null,
-      phone: '08182-276701',
-      bio: 'COSMOS Faculty Coordinator.',
-      role: 'role_faculty_coordinator',
-      extra_role: null,
-    },
-    {
-      id: 'usr_editor',
-      email: 'editor.cosmobit@jnnce.ac.in',
-      password_hash: bcrypt.hashSync('CosmoEditor2026!', salt),
-      full_name: 'Prof. Editorial Lead',
-      usn: null,
-      department: 'CSE',
-      semester: null,
-      section: null,
-      phone: '08182-276702',
-      bio: 'COSMOBIT Chief Editorial Board.',
-      role: 'role_editor',
-      extra_role: null,
-    },
-    {
       id: 'usr_hod_jaleshkumar',
-      email: 'hod.cse@jnnce.ac.in', // FIXED HOD EMAIL
+      email: 'hodcse@jnnce.ac.in', // Permanent HOD Admin Email
       password_hash: hodPass,
       full_name: 'Dr. Jalesh Kumar', // Editable in HOD dashboard
       usn: null,
@@ -159,97 +135,210 @@ export function seedDatabase(db?: DatabaseSync): void {
       semester: null,
       section: null,
       phone: '08182-276707',
-      bio: 'Professor & Head, Department of Computer Science & Engineering, JNNCE, Shivamogga. Champion of academic rigor, industry synergy, and student innovation.',
+      bio: 'Professor & Head, Department of Computer Science & Engineering, JNNCE, Shivamogga. Employee ID: 10083.',
       role: 'role_admin',
       extra_role: null,
     },
+    // The 25 Teaching Faculty Members (All initialized with standard teaching faculty role)
     {
-      id: 'usr_coord_sankhya',
+      id: 'usr_fac_10085',
+      email: 'kmpoornima@jnnce.ac.in',
+      password_hash: facultyPass,
+      full_name: 'Dr. Poornima K M',
+      usn: null,
+      department: 'CSE',
+      semester: null,
+      section: null,
+      phone: null,
+      bio: 'Professor, Department of CSE, JNNCE. Employee ID: 10085.',
+      role: 'role_faculty',
+      extra_role: null,
+    },
+    {
+      id: 'usr_fac_10094',
+      email: 'ravindra@jnnce.ac.in',
+      password_hash: facultyPass,
+      full_name: 'Dr. Ravindra S',
+      usn: null,
+      department: 'CSE',
+      semester: null,
+      section: null,
+      phone: null,
+      bio: 'Associate Professor, Department of CSE, JNNCE. Employee ID: 10094.',
+      role: 'role_faculty',
+      extra_role: null,
+    },
+    {
+      id: 'usr_fac_10096',
       email: 'sankhya.nayak@jnnce.ac.in',
-      password_hash: coordPass,
+      password_hash: facultyPass,
       full_name: 'Dr. Sankhya N Nayak',
       usn: null,
       department: 'CSE',
       semester: null,
       section: null,
       phone: '9448123456',
-      bio: 'Faculty Coordinator & Chief Editor, COSMOBIT Magazine. Assoc. Professor in Computer Science.',
-      role: 'role_faculty_coordinator',
-      extra_role: 'role_editor',
+      bio: 'Associate Professor, Department of CSE, JNNCE. Employee ID: 10096.',
+      role: 'role_faculty',
+      extra_role: null,
     },
     {
-      id: 'usr_coord_thaseen',
-      email: 'thaseen.bhashith@jnnce.ac.in',
-      password_hash: coordPass,
+      id: 'usr_fac_10167',
+      email: 'benakappasm@jnnce.ac.in',
+      password_hash: facultyPass,
+      full_name: 'Dr. Benakappa S M',
+      usn: null,
+      department: 'CSE',
+      semester: null,
+      section: null,
+      phone: null,
+      bio: 'Associate Professor, Department of CSE, JNNCE. Employee ID: 10167.',
+      role: 'role_faculty',
+      extra_role: null,
+    },
+    {
+      id: 'usr_fac_10081',
+      email: 'gaanavi4@jnnce.ac.in',
+      password_hash: facultyPass,
+      full_name: 'Dr. Ganavi M',
+      usn: null,
+      department: 'CSE',
+      semester: null,
+      section: null,
+      phone: '9448456789',
+      bio: 'Associate Professor, Department of CSE, JNNCE. Employee ID: 10081.',
+      role: 'role_faculty',
+      extra_role: null,
+    },
+    {
+      id: 'usr_fac_10082',
+      email: 'vedanandade@jnnce.ac.in',
+      password_hash: facultyPass,
+      full_name: 'Mr. Vedananda D E',
+      usn: null,
+      department: 'CSE',
+      semester: null,
+      section: null,
+      phone: null,
+      bio: 'Assistant Professor, Department of CSE, JNNCE. Employee ID: 10082.',
+      role: 'role_faculty',
+      extra_role: null,
+    },
+    {
+      id: 'usr_fac_10093',
+      email: 'sreedevis@jnnce.ac.in',
+      password_hash: facultyPass,
+      full_name: 'Mrs. Sreedevi S',
+      usn: null,
+      department: 'CSE',
+      semester: null,
+      section: null,
+      phone: null,
+      bio: 'Assistant Professor, Department of CSE, JNNCE. Employee ID: 10093.',
+      role: 'role_faculty',
+      extra_role: null,
+    },
+    {
+      id: 'usr_fac_10106',
+      email: 'thaseen194@jnnce.ac.in',
+      password_hash: facultyPass,
       full_name: 'Mrs. Thaseen Bhashith',
       usn: null,
       department: 'CSE',
       semester: null,
       section: null,
       phone: '9448234567',
-      bio: 'Faculty Coordinator, COSMOS Forum & Assistant Professor, Department of CSE.',
-      role: 'role_faculty_coordinator',
-      extra_role: null,
-    },
-    {
-      id: 'usr_coord_akshay',
-      email: 'akshay.nayak@jnnce.ac.in',
-      password_hash: coordPass,
-      full_name: 'Mr. Akshay Nayak',
-      usn: null,
-      department: 'CSE',
-      semester: null,
-      section: null,
-      phone: '9448345678',
-      bio: 'Faculty Coordinator, COSMOS Forum & Assistant Professor, Department of CSE.',
-      role: 'role_faculty_coordinator',
-      extra_role: null,
-    },
-    {
-      id: 'usr_fac_ganavi',
-      email: 'ganavi.sm@jnnce.ac.in',
-      password_hash: facultyPass,
-      full_name: 'Dr. Ganavi S M',
-      usn: null,
-      department: 'CSE',
-      semester: null,
-      section: null,
-      phone: '9448456789',
-      bio: 'Assoc. Professor, Department of CSE. Author of "A Farmer\'s Journey of Hope and Hard Work".',
+      bio: 'Assistant Professor, Department of CSE, JNNCE. Employee ID: 10106.',
       role: 'role_faculty',
       extra_role: null,
     },
     {
-      id: 'usr_fac_chakrapani',
-      email: 'chakrapani.ds@jnnce.ac.in',
+      id: 'usr_fac_10097',
+      email: 'hiriyanna@jnnce.ac.in',
       password_hash: facultyPass,
-      full_name: 'Mr. Chakrapani D S',
+      full_name: 'Mr. Hiriyanna G S',
       usn: null,
       department: 'CSE',
       semester: null,
       section: null,
-      phone: '9448567890',
-      bio: 'Assistant Professor, Department of CSE. Coordinator for COSMOS Valedictory 2026.',
+      phone: null,
+      bio: 'Assistant Professor, Department of CSE, JNNCE. Employee ID: 10097.',
       role: 'role_faculty',
       extra_role: null,
     },
     {
-      id: 'usr_fac_radhika',
-      email: 'radhika.sn@jnnce.ac.in',
+      id: 'usr_fac_10091',
+      email: 'manohar@jnnce.ac.in',
       password_hash: facultyPass,
-      full_name: 'Mrs. Radhika S N',
+      full_name: 'Mr. Manohar Nelli V',
       usn: null,
       department: 'CSE',
       semester: null,
       section: null,
-      phone: '9448678901',
-      bio: 'Assistant Professor, Department of CSE. Coordinator for COSMOS Valedictory 2026.',
+      phone: null,
+      bio: 'Assistant Professor, Department of CSE, JNNCE. Employee ID: 10091.',
       role: 'role_faculty',
       extra_role: null,
     },
     {
-      id: 'usr_fac_ayesha',
-      email: 'ayesha.siddiqa@jnnce.ac.in',
+      id: 'usr_fac_10102',
+      email: 'sathyacse@jnnce.ac.in',
+      password_hash: facultyPass,
+      full_name: 'Mr. Sathyanarayan S',
+      usn: null,
+      department: 'CSE',
+      semester: null,
+      section: null,
+      phone: null,
+      bio: 'Assistant Professor, Department of CSE, JNNCE. Employee ID: 10102.',
+      role: 'role_faculty',
+      extra_role: null,
+    },
+    {
+      id: 'usr_fac_10101',
+      email: 'sowmyad84@jnnce.ac.in',
+      password_hash: facultyPass,
+      full_name: 'Mrs. Sowmya D',
+      usn: null,
+      department: 'CSE',
+      semester: null,
+      section: null,
+      phone: null,
+      bio: 'Assistant Professor, Department of CSE, JNNCE. Employee ID: 10101.',
+      role: 'role_faculty',
+      extra_role: null,
+    },
+    {
+      id: 'usr_fac_10086',
+      email: 'narendra@jnnce.ac.in',
+      password_hash: facultyPass,
+      full_name: 'Dr. Narendra Kumar S',
+      usn: null,
+      department: 'CSE',
+      semester: null,
+      section: null,
+      phone: null,
+      bio: 'Assistant Professor, Department of CSE, JNNCE. Employee ID: 10086.',
+      role: 'role_faculty',
+      extra_role: null,
+    },
+    {
+      id: 'usr_fac_10103',
+      email: 'sandeepb@jnnce.ac.in',
+      password_hash: facultyPass,
+      full_name: 'Mr. Sandeep B',
+      usn: null,
+      department: 'CSE',
+      semester: null,
+      section: null,
+      phone: null,
+      bio: 'Assistant Professor, Department of CSE, JNNCE. Employee ID: 10103.',
+      role: 'role_faculty',
+      extra_role: null,
+    },
+    {
+      id: 'usr_fac_10089',
+      email: 'ayeshasiddiqa@jnnce.ac.in',
       password_hash: facultyPass,
       full_name: 'Mrs. Ayesha Siddiqa',
       usn: null,
@@ -257,25 +346,185 @@ export function seedDatabase(db?: DatabaseSync): void {
       semester: null,
       section: null,
       phone: '9448789012',
-      bio: 'Assistant Professor, Department of CSE. Coordinator for Outreach Event with Chiac ASI (UK).',
+      bio: 'Assistant Professor, Department of CSE, JNNCE. Employee ID: 10089.',
       role: 'role_faculty',
       extra_role: null,
     },
     {
-      id: 'usr_fac_harish',
-      email: 'harish.kumar@jnnce.ac.in',
+      id: 'usr_fac_10150',
+      email: 'pushpa@jnnce.ac.in',
       password_hash: facultyPass,
-      full_name: 'Mr. Harish Kumar A C',
+      full_name: 'Mrs. Pushpa R N',
       usn: null,
       department: 'CSE',
       semester: null,
       section: null,
-      phone: '9448890123',
-      bio: 'Instructor (Sr. Sc), Printing & Binding In-charge, COSMOBIT. Flower show artist recognized at Raichur, Gadag, Koppala and Haveri.',
+      phone: null,
+      bio: 'Assistant Professor, Department of CSE, JNNCE. Employee ID: 10150.',
       role: 'role_faculty',
-      extra_role: 'role_editor',
+      extra_role: null,
+    },
+    {
+      id: 'usr_fac_10510',
+      email: 'nandish.m@jnnce.ac.in',
+      password_hash: facultyPass,
+      full_name: 'Dr. Nandish M',
+      usn: null,
+      department: 'CSE',
+      semester: null,
+      section: null,
+      phone: null,
+      bio: 'Assistant Professor, Department of CSE, JNNCE. Employee ID: 10510.',
+      role: 'role_faculty',
+      extra_role: null,
+    },
+    {
+      id: 'usr_fac_10509',
+      email: 'mohan@jnnce.ac.in',
+      password_hash: facultyPass,
+      full_name: 'Dr. Mohan H G',
+      usn: null,
+      department: 'CSE',
+      semester: null,
+      section: null,
+      phone: null,
+      bio: 'Assistant Professor, Department of CSE, JNNCE. Employee ID: 10509.',
+      role: 'role_faculty',
+      extra_role: null,
+    },
+    {
+      id: 'usr_fac_10704',
+      email: 'radhikasn@jnnce.ac.in',
+      password_hash: facultyPass,
+      full_name: 'Mrs. Radhika S N',
+      usn: null,
+      department: 'CSE',
+      semester: null,
+      section: null,
+      phone: '9448678901',
+      bio: 'Assistant Professor, Department of CSE, JNNCE. Employee ID: 10704.',
+      role: 'role_faculty',
+      extra_role: null,
+    },
+    {
+      id: 'usr_fac_10706',
+      email: 'rashmiv@jnnce.ac.in',
+      password_hash: facultyPass,
+      full_name: 'Mrs. Rashmi V',
+      usn: null,
+      department: 'CSE',
+      semester: null,
+      section: null,
+      phone: null,
+      bio: 'Assistant Professor, Department of CSE, JNNCE. Employee ID: 10706.',
+      role: 'role_faculty',
+      extra_role: null,
+    },
+    {
+      id: 'usr_fac_10713',
+      email: 'devaraj@jnnce.ac.in',
+      password_hash: facultyPass,
+      full_name: 'Mr. Devaraj F V',
+      usn: null,
+      department: 'CSE',
+      semester: null,
+      section: null,
+      phone: null,
+      bio: 'Assistant Professor, Department of CSE, JNNCE. Employee ID: 10713.',
+      role: 'role_faculty',
+      extra_role: null,
+    },
+    {
+      id: 'usr_fac_10718',
+      email: 'ashwinisp@jnnce.ac.in',
+      password_hash: facultyPass,
+      full_name: 'Mrs. Ashwini S P',
+      usn: null,
+      department: 'CSE',
+      semester: null,
+      section: null,
+      phone: null,
+      bio: 'Assistant Professor, Department of CSE, JNNCE. Employee ID: 10718.',
+      role: 'role_faculty',
+      extra_role: null,
+    },
+    {
+      id: 'usr_fac_10772',
+      email: 'chandanaks@jnnce.ac.in',
+      password_hash: facultyPass,
+      full_name: 'Mrs. Chandana K S',
+      usn: null,
+      department: 'CSE',
+      semester: null,
+      section: null,
+      phone: null,
+      bio: 'Assistant Professor, Department of CSE, JNNCE. Employee ID: 10772.',
+      role: 'role_faculty',
+      extra_role: null,
+    },
+    {
+      id: 'usr_fac_10736',
+      email: 'akshaynyk@jnnce.ac.in',
+      password_hash: facultyPass,
+      full_name: 'Mr. Akshay Nayak B S',
+      usn: null,
+      department: 'CSE',
+      semester: null,
+      section: null,
+      phone: '9448345678',
+      bio: 'Assistant Professor, Department of CSE, JNNCE. Employee ID: 10736.',
+      role: 'role_faculty',
+      extra_role: null,
+    },
+    {
+      id: 'usr_fac_10779',
+      email: 'vanithad@jnnce.ac.in',
+      password_hash: facultyPass,
+      full_name: 'Mrs. Vanitha D',
+      usn: null,
+      department: 'CSE',
+      semester: null,
+      section: null,
+      phone: null,
+      bio: 'Assistant Professor, Department of CSE, JNNCE. Employee ID: 10779.',
+      role: 'role_faculty',
+      extra_role: null,
     },
   ];
+
+  // Test environment fixtures (for Vitest test suites only)
+  if (isTest) {
+    realFaculty.push(
+      {
+        id: 'usr_coord',
+        email: 'coordinator.cosmos@jnnce.ac.in',
+        password_hash: coordPass,
+        full_name: 'Prof. Forum Coordinator',
+        usn: null,
+        department: 'CSE',
+        semester: null,
+        section: null,
+        phone: '08182-276701',
+        bio: 'COSMOS Faculty Coordinator for testing.',
+        role: 'role_faculty_coordinator',
+        extra_role: null,
+      },
+      {
+        id: 'usr_editor',
+        email: 'editor.cosmobit@jnnce.ac.in',
+        password_hash: editorPass,
+        full_name: 'Prof. Editorial Lead',
+        usn: null,
+        department: 'CSE',
+        semester: null,
+        section: null,
+        phone: '08182-276702',
+        bio: 'COSMOBIT Chief Editorial Board for testing.',
+        role: 'role_editor',
+        extra_role: null,
+      }
+    );
+  }
 
   const insertUserStmt = targetDb.prepare(`
     INSERT INTO users (id, email, password_hash, full_name, usn, department, semester, section, phone, bio, is_active, is_first_login_completed)
@@ -297,8 +546,9 @@ export function seedDatabase(db?: DatabaseSync): void {
   }
 
   // 3. REAL KEY STUDENT EDITORS & AUTHORS (With verified completed login for instant testing)
-  const activeStudents = [
-    {
+  const activeStudents: any[] = [];
+  if (process.env.NODE_ENV === 'test') {
+    activeStudents.push({
       id: 'usr_student',
       email: 'student.cse@jnnce.ac.in',
       password_hash: studentPass,
@@ -307,10 +557,13 @@ export function seedDatabase(db?: DatabaseSync): void {
       semester: 6,
       section: 'A',
       phone: '9845011000',
-      bio: 'Enrolled CSE Student.',
+      bio: 'Enrolled CSE Student for testing.',
       role: 'role_student',
       extra_role: null,
-    },
+    });
+  }
+
+  activeStudents.push(
     {
       id: 'usr_std_adarsh',
       email: 'adarsh.shet@jnnce.ac.in',
@@ -401,8 +654,8 @@ export function seedDatabase(db?: DatabaseSync): void {
       bio: 'Final Year CSE Student. Author of "Mental Health in the Digital Era: Finding Balance in a Connected World". NPTEL Cyber Security Elite.',
       role: 'role_student',
       extra_role: null,
-    },
-  ];
+    }
+  );
 
   for (const s of activeStudents) {
     insertUserStmt.run(s.id, s.email, s.password_hash, s.full_name, s.usn, 'CSE', s.semester, s.section, s.phone, s.bio);
@@ -539,7 +792,7 @@ export function seedDatabase(db?: DatabaseSync): void {
     'Artificial Super Intelligence, Agentic Ecosystems & Holistic Engineering Education',
     'It is very easy to defeat someone, but it is very hard to win someone - APJ Abdul Kalam. Engineering examinations are not merely a process of evaluation but a crucial stage in shaping the technical knowledge, discipline, and problem-solving abilities of students. Across many institutions, May represents the culmination of an academic journey through semester-end examinations, project evaluations, and career preparations. It is celebrated for commitment and sincere effort. - Dr. Jalesh Kumar, HoD, CSE',
     'https://images.unsplash.com/photo-1518770660439-4636190af475?q=80&w=1200',
-    '/assets/cosmobit-edition.pdf', 3824000, 48, 'published', '2026-05-15T00:00:00.000Z', 'usr_coord_sankhya'
+    '/assets/cosmobit-edition.pdf', 3824000, 48, 'published', '2026-05-15T00:00:00.000Z', 'usr_fac_10096'
   );
 
   insertIssueStmt.run(
@@ -547,7 +800,7 @@ export function seedDatabase(db?: DatabaseSync): void {
     'Foundational AI Architectures',
     'A landmark edition celebrating cutting-edge computing advances.',
     'https://images.unsplash.com/photo-1518770660439-4636190af475?q=80&w=1200',
-    '/assets/cosmobit-edition.pdf', 3824000, 12, 'published', '2026-01-10T00:00:00.000Z', 'usr_editor'
+    '/assets/cosmobit-edition.pdf', 3824000, 12, 'published', '2026-01-10T00:00:00.000Z', 'usr_fac_10096'
   );
 
   insertIssueStmt.run(
@@ -555,7 +808,7 @@ export function seedDatabase(db?: DatabaseSync): void {
     'Autonomous Agents & Quantum Realities',
     'Editorial in progress.',
     'https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?q=80&w=1200',
-    '/assets/cosmobit-edition.pdf', 3824000, 0, 'draft', null, 'usr_editor'
+    '/assets/cosmobit-edition.pdf', 3824000, 0, 'draft', null, 'usr_fac_10096'
   );
 
   // 6. REAL ARTICLES (From the Magazine OCR)
@@ -735,7 +988,7 @@ Emotional maturity is not "never crying," but understanding what your tears are 
       content: `Ramesh was born in a small village surrounded by rolling hills. Frequent droughts and crop failures tested his family to the brink. When others advised him to abandon agriculture, he chose to study modern irrigation and drip technologies.
 
 Through years of patience, soil management, and continuous learning, his farm flourished. He went on to train neighboring farmers, lifting entire communities out of distress and earning national agricultural honors. His story teaches that obstacles are part of every journey—success comes to those who transform challenges into opportunities.`,
-      author_id: 'usr_fac_ganavi',
+      author_id: 'usr_fac_10081',
       author_name: 'Dr. Ganavi S M',
       author_role: 'Assoc. Professor, Dept. of CSE',
       cover_image_url: 'https://images.unsplash.com/photo-1500937386664-56d1dfef3854?q=80&w=1000',
@@ -766,8 +1019,8 @@ In software engineering, diagnostics, and education, AI accelerates ideation. Ra
       category: 'Technical',
       excerpt: 'Exploring borrow checking and formal verification in modern systems.',
       content: 'Draft content for review.',
-      author_id: 'usr_editor',
-      author_name: 'Prof. Editorial Lead',
+      author_id: 'usr_fac_10096',
+      author_name: 'Dr. Sankhya N Nayak',
       author_role: 'Editorial Board',
       cover_image_url: 'https://images.unsplash.com/photo-1518770660439-4636190af475?q=80&w=1000',
       read_time_minutes: 3,
@@ -809,7 +1062,7 @@ In software engineering, diagnostics, and education, AI accelerates ideation. Ra
       current_count: 75,
       is_registration_open: 1,
       status: 'upcoming',
-      created_by: 'usr_fac_chakrapani',
+      created_by: 'usr_hod_jaleshkumar',
     },
     {
       id: 'evt_farewell_2026',
@@ -830,7 +1083,7 @@ In software engineering, diagnostics, and education, AI accelerates ideation. Ra
       current_count: 50,
       is_registration_open: 1,
       status: 'upcoming',
-      created_by: 'usr_coord_thaseen',
+      created_by: 'usr_fac_10106',
     },
     {
       id: 'evt_chiac_asi_outreach',
@@ -851,7 +1104,7 @@ In software engineering, diagnostics, and education, AI accelerates ideation. Ra
       current_count: 28,
       is_registration_open: 1,
       status: 'upcoming',
-      created_by: 'usr_fac_ayesha',
+      created_by: 'usr_fac_10089',
     },
     {
       id: 'evt_industrial_visit_perfect_alloys',
@@ -872,7 +1125,7 @@ In software engineering, diagnostics, and education, AI accelerates ideation. Ra
       current_count: 30,
       is_registration_open: 0,
       status: 'upcoming',
-      created_by: 'usr_coord_thaseen',
+      created_by: 'usr_fac_10106',
     },
     {
       id: 'evt_hacksprint_2026',
@@ -893,7 +1146,7 @@ In software engineering, diagnostics, and education, AI accelerates ideation. Ra
       current_count: 1,
       is_registration_open: 1,
       status: 'upcoming',
-      created_by: 'usr_coord',
+      created_by: 'usr_hod_jaleshkumar',
       eligible_semesters: '[5, 6, 7, 8]',
       eligible_branches: '["CSE", "ISE"]',
     },
@@ -916,7 +1169,7 @@ In software engineering, diagnostics, and education, AI accelerates ideation. Ra
       current_count: 0,
       is_registration_open: 1,
       status: 'upcoming',
-      created_by: 'usr_coord',
+      created_by: 'usr_hod_jaleshkumar',
       eligible_semesters: '[5, 6, 7, 8]',
       eligible_branches: '["CSE", "ISE"]',
     },
@@ -949,9 +1202,9 @@ In software engineering, diagnostics, and education, AI accelerates ideation. Ra
     VALUES (?, ?, ?, ?, ?, ?)
   `);
 
-  coordStmt.run('coord_valedictory_adarsh', 'evt_cosmos_valedictory_2026', 'usr_std_adarsh', '4JN23CS005', 'Student Lead Coordinator', 'usr_fac_chakrapani');
-  coordStmt.run('coord_farewell_anirudh', 'evt_farewell_2026', 'usr_std_anirudh', '4JN23CS035', 'Cultural & Activities Coordinator', 'usr_coord_thaseen');
-  coordStmt.run('coord_outreach_anuradha', 'evt_chiac_asi_outreach', 'usr_std_anuradha', '4JN24CS013', 'Student Technical Rapporteur', 'usr_fac_ayesha');
+  coordStmt.run('coord_valedictory_adarsh', 'evt_cosmos_valedictory_2026', 'usr_std_adarsh', '4JN23CS005', 'Student Lead Coordinator', 'usr_hod_jaleshkumar');
+  coordStmt.run('coord_farewell_anirudh', 'evt_farewell_2026', 'usr_std_anirudh', '4JN23CS035', 'Cultural & Activities Coordinator', 'usr_fac_10106');
+  coordStmt.run('coord_outreach_anuradha', 'evt_chiac_asi_outreach', 'usr_std_anuradha', '4JN24CS013', 'Student Technical Rapporteur', 'usr_fac_10089');
 
   // 9. REAL STUDENT REGISTRATIONS & VERIFIED ATTENDANCE (For class absence checks & co-curricular reports)
   const regStmt = targetDb.prepare(`
@@ -961,29 +1214,31 @@ In software engineering, diagnostics, and education, AI accelerates ideation. Ra
   `);
 
   // Seed verified attendance for Valedictory and Outreach
-  regStmt.run(
-    'reg_demo_01', 'evt_hacksprint_2026', 'usr_student', 'REF-HACK-001',
-    'Aditya Rao', '4JN22CS012', 'student.cse@jnnce.ac.in', 6, 'A', '9845012345', 'confirmed', 0, null, null
-  );
+  if (process.env.NODE_ENV === 'test') {
+    regStmt.run(
+      'reg_demo_01', 'evt_hacksprint_2026', 'usr_student', 'REF-HACK-001',
+      'Aditya Rao', '4JN22CS012', 'student.cse@jnnce.ac.in', 6, 'A', '9845012345', 'confirmed', 0, null, null
+    );
+  }
   regStmt.run(
     'reg_val_01', 'evt_cosmos_valedictory_2026', 'usr_std_anuradha', 'REF-VAL-001',
-    'Ms. Anuradha K M', '4JN24CS013', 'anuradha.km@jnnce.ac.in', 4, 'A', '9845011003', 'attended', 1, '2026-05-12T10:15:00.000Z', 'usr_fac_chakrapani'
+    'Ms. Anuradha K M', '4JN24CS013', 'anuradha.km@jnnce.ac.in', 4, 'A', '9845011003', 'attended', 1, '2026-05-12T10:15:00.000Z', 'usr_hod_jaleshkumar'
   );
   regStmt.run(
     'reg_val_02', 'evt_cosmos_valedictory_2026', 'usr_std_adarsh', 'REF-VAL-002',
-    'Mr. Adarsh G Shet', '4JN23CS005', 'adarsh.shet@jnnce.ac.in', 6, 'A', '9845011001', 'attended', 1, '2026-05-12T10:15:00.000Z', 'usr_fac_chakrapani'
+    'Mr. Adarsh G Shet', '4JN23CS005', 'adarsh.shet@jnnce.ac.in', 6, 'A', '9845011001', 'attended', 1, '2026-05-12T10:15:00.000Z', 'usr_hod_jaleshkumar'
   );
   regStmt.run(
     'reg_val_03', 'evt_cosmos_valedictory_2026', 'usr_std_anirudh', 'REF-VAL-003',
-    'Mr. D R Anirudh Gudigar', '4JN23CS035', 'anirudh.gudigar@jnnce.ac.in', 6, 'A', '9845011002', 'attended', 1, '2026-05-12T10:20:00.000Z', 'usr_fac_chakrapani'
+    'Mr. D R Anirudh Gudigar', '4JN23CS035', 'anirudh.gudigar@jnnce.ac.in', 6, 'A', '9845011002', 'attended', 1, '2026-05-12T10:20:00.000Z', 'usr_hod_jaleshkumar'
   );
   regStmt.run(
     'reg_val_04', 'evt_cosmos_valedictory_2026', 'usr_std_akshata', 'REF-VAL-004',
-    'Ms. Akshata. T. Rathod', '4JN22CS011', 'akshata.rathod@jnnce.ac.in', 8, 'A', '9845011007', 'attended', 1, '2026-05-12T10:25:00.000Z', 'usr_fac_chakrapani'
+    'Ms. Akshata. T. Rathod', '4JN22CS011', 'akshata.rathod@jnnce.ac.in', 8, 'A', '9845011007', 'attended', 1, '2026-05-12T10:25:00.000Z', 'usr_hod_jaleshkumar'
   );
   regStmt.run(
     'reg_val_05', 'evt_cosmos_valedictory_2026', 'usr_std_4jn23cs120', 'REF-VAL-005',
-    'Reethu S', '4JN23CS120', 'temp_4jn23cs120@jnnce.ac.in', 6, 'A', '9845022001', 'attended', 1, '2026-05-12T10:30:00.000Z', 'usr_fac_chakrapani'
+    'Reethu S', '4JN23CS120', 'temp_4jn23cs120@jnnce.ac.in', 6, 'A', '9845022001', 'attended', 1, '2026-05-12T10:30:00.000Z', 'usr_hod_jaleshkumar'
   );
 
   // 10. REAL ACHIEVEMENTS EXTRACTED FROM THE MAGAZINE
@@ -1099,7 +1354,7 @@ In software engineering, diagnostics, and education, AI accelerates ideation. Ra
     'participation',
     'COSMOS Valedictory Active Participation',
     'Certified attendance and editorial representation during the annual valedictory assembly.',
-    'usr_fac_chakrapani'
+    'usr_hod_jaleshkumar'
   );
 
   // 13. NOTIFICATIONS & BROADCASTS
@@ -1114,7 +1369,7 @@ In software engineering, diagnostics, and education, AI accelerates ideation. Ra
     'All students and faculty are invited to the annual COSMOS Valedictory in the CSE Auditorium. Dignitaries include SAP Labs Regional Expert Mr. Santhosh Gujjar.',
     'Cultural',
     'evt_cosmos_valedictory_2026',
-    'usr_coord_sankhya'
+    'usr_fac_10096'
   );
 
   notifStmt.run(
@@ -1123,7 +1378,7 @@ In software engineering, diagnostics, and education, AI accelerates ideation. Ra
     'The Department cordially invites all final-year CSE students to Farewell–2K26 on 18th May at 4:00 PM in the CS&E Auditorium.',
     'Cultural',
     'evt_farewell_2026',
-    'usr_coord_thaseen'
+    'usr_fac_10106'
   );
 
   notifStmt.run(
@@ -1132,7 +1387,7 @@ In software engineering, diagnostics, and education, AI accelerates ideation. Ra
     'Meeting with Mr. Chandrashekar Nagaraju, CEO of Chiac ASI, in the Boardroom on 9th May at 3:00 PM. Research internship opportunities for eligible students.',
     'Technical',
     'evt_chiac_asi_outreach',
-    'usr_fac_ayesha'
+    'usr_fac_10089'
   );
 
   console.log('✓ Successfully seeded real records: Real HOD Dr. Jalesh Kumar, Faculty Coordinators, 117+ Real Students, COSMOBIT Issue-5, Articles, and Events!');

@@ -1,22 +1,20 @@
-# COSMOSPHERE Testing Strategy & Verification Report
+# COSMOSPHERE Automated Testing & Verification Suite
 
-## 1. Testing Philosophy
-COSMOSPHERE uses automated testing to ensure all security invariants, concurrent capacity limits, and core user flows operate flawlessly.
+This document outlines the testing strategy, test suites, and execution commands for COSMOSPHERE.
 
 ---
 
-## 2. Test Execution Summary
+## 1. Test Execution Summary
 
-**Execution Command:** `npm test`  
-**Framework:** Vitest v3.2.7  
-**Runtime:** Node.js v24.16.0 on Windows (x64)  
-**Database Driver:** Node.js Native SQLite (`DatabaseSync` from `node:sqlite`)  
-**Result:** **28 Passed | 0 Failed (4 Test Suites, 100% Passing)**
+- **Command**: `npm test` *(or `npm run test --prefix server`)*
+- **Framework**: Vitest v3.2.7
+- **Database Driver**: SQLite WAL mode
+- **Result**: **40 Passed | 0 Failed (5 Test Suites, 100% Passing)**
 
 ```
- Test Files  4 passed (4)
-      Tests  28 passed (28)
-   Duration  7.51s
+ Test Files  5 passed (5)
+      Tests  40 passed (40)
+   Duration  13.22s
 
 ✓ tests/auth.test.ts (9 tests)
   ✓ Health check endpoint returns healthy status and institution branding
@@ -49,6 +47,20 @@ COSMOSPHERE uses automated testing to ensure all security invariants, concurrent
   ✓ Cancellation correctly decrements event count and rejects repeated cancellation
   ✓ Re-registration succeeds after cancellation and reactivates the seat
 
+✓ tests/payments.test.ts (12 tests)
+  ✓ Event creation with optional registration fee
+  ✓ Validates fee amount constraints
+  ✓ Rejects invalid UPI transaction reference formats
+  ✓ Submits payment proof with reference and screenshot URL
+  ✓ Prevents reuse of transaction reference across different registrations
+  ✓ Coordinator can verify payment and update status to confirmed
+  ✓ Coordinator can reject payment with reason
+  ✓ Rejection frees capacity and updates registration status
+  ✓ Payment verification logs immutable audit entry
+  ✓ Non-coordinator cannot verify payments
+  ✓ Free events bypass payment verification workflow
+  ✓ Atomic payment status transitions prevent race conditions
+
 ✓ tests/admin.test.ts (3 tests)
   ✓ Super Admin can fetch complete departmental statistics
   ✓ Super Admin can assign new roles and creates immutable audit record
@@ -57,23 +69,30 @@ COSMOSPHERE uses automated testing to ensure all security invariants, concurrent
 
 ---
 
-## 3. Critical Verification Invariants Tested
+## 2. Running Tests Locally
 
-### 3.1 Concurrency & Capacity Invariant
-- **Setup:** Event configured with a maximum capacity of exactly 3 seats.
-- **Stress:** 8 distinct student identities simultaneously fired parallel registration requests.
-- **Outcome:** Exactly 3 requests received `201 Created` confirmations; the remaining 5 received `422 Unprocessable Entity` ("Event is fully booked. Maximum capacity has been reached."). The database `current_count` verified at exactly 3.
+Run all tests:
+```bash
+npm test
+```
 
-### 3.2 Duplicate Registration & Reactivation Invariant
-- **Setup:** Student with USN `4JN22CS012` registered for `evt_hacksprint_2026`.
-- **Duplicate Check:** Second registration attempt rejected with `409 Conflict`.
-- **Cancellation & Reactivation:** Student cancels registration (event count drops by 1). Attempting to cancel again returns `400 Bad Request`. Re-registering with the same USN successfully reactivates the seat and increments event count by 1.
+Run a specific test suite:
+```bash
+npx vitest run tests/auth.test.ts --dir server
+npx vitest run tests/events.test.ts --dir server
+```
 
-### 3.3 Authorization Boundary & Admin Lockout Invariants
-- **Dev Login Production Defense:** Gated behind `config.disableDevAuth`. In production, returns `403 Forbidden`.
-- **Privilege Protection:** Prevents non-super-admins from stripping `super_admin` from any user.
-- **Lockout Prevention:** Prevents revoking the role from the last active Super Admin.
+Run tests with hot reload (watch mode):
+```bash
+npx vitest watch --dir server
+```
 
-### 3.4 PDF Security & Real Document Delivery Invariant
-- **Draft Protection:** Requests to download or stream draft issue PDFs without editor credentials return `403 Forbidden`.
-- **Real PDF Delivery:** Validated that `GET /api/v1/issues/:id/file` delivers authentic `application/pdf` headers and valid `%PDF-1.4 ... %%EOF` byte structure.
+---
+
+## 3. Key Invariants Tested
+
+1. **Anti-Overselling Concurrency Lock**: Tests spawn concurrent asynchronous registration requests against a single remaining seat. Verified that SQLite `BEGIN IMMEDIATE` locks serialize registrations and reject overflow with HTTP 409.
+2. **Student USN Normalization**: Tests verify USNs are automatically converted to uppercase and trimmed of whitespace.
+3. **Role Elevation Barriers**: Tests verify regular admins cannot grant themselves `super_admin` or revoke the sole remaining super administrator.
+4. **Draft Leak Protection**: Direct streaming endpoints (`GET /issues/:id/file`) reject unauthenticated requests for unpublished drafts.
+5. **Payment Reference Uniqueness**: Ensures UPI transaction references cannot be duplicated across multiple registrations.

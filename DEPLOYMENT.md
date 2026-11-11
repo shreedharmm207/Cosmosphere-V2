@@ -1,85 +1,70 @@
-# COSMOSPHERE Deployment & Operations Guide
+# COSMOSPHERE Production Deployment Guide
 
-## 1. Hosting Architecture & Prerequisites
-COSMOSPHERE is designed to be lightweight, cost-effective, and deployable on standard Node.js environments (VPS, Railway, Render, Fly.io, or on-premise JNNCE college servers) or serverless environments (Cloudflare Pages + Workers + D1).
-
-### Minimum Server Requirements:
-- **CPU:** 1 vCPU
-- **RAM:** 512 MB
-- **Disk:** 1 GB (SSD recommended for SQLite WAL mode)
-- **Runtime:** Node.js v18+ or v20+ / Bun / Cloudflare Workers
+This document summarizes production deployment options. For the detailed zero-cost walkthrough with step-by-step screenshots and free-tier tips, see [docs/ZERO_COST_DEPLOYMENT.md](file:///d:/Cosmosphere/docs/ZERO_COST_DEPLOYMENT.md).
 
 ---
 
-## 2. Environment Configuration
-Copy `.env.example` to `.env` in `server/`:
+## 1. Zero-Cost Cloud Architecture (Recommended for JNNCE CSE)
+
+| Component | Recommended Free Provider | Free Tier Policy | Why It Works Long-Term |
+| :--- | :--- | :--- | :--- |
+| **Domain & DNS** | Cloudflare | Free Forever | Unlimited bandwidth, custom domain SSL, enterprise DDoS defense. |
+| **Frontend** | Cloudflare Pages *(or Render Static Site)* | Free Forever | 0ms spin-down delay, global Edge CDN, auto-builds from GitHub `main`. |
+| **Backend API** | Render.com Web Service | Free (750 hrs/month) | Kept warm 24/7 via free 10-minute ping (`cron-job.org` / `UptimeRobot`). |
+| **Database** | Turso (libSQL/SQLite) / Cloudflare D1 / Neon | Free Forever | **Never deleted** (avoids Render Free Postgres 30-day deletion trap). |
+| **Media Storage** | Cloudflare R2 / Cloudinary / Google Drive | Free Forever | 10 GB permanent free storage with zero egress bandwidth charges. |
+
+> [!CAUTION]
+> **CRITICAL ROADBLOCKS TO AVOID**:
+> 1. **NEVER use Render's Free PostgreSQL Database**: Render permanently deletes all database tables and records after 30 days. Use an external permanent free database (Turso, Neon, Supabase, or Cloudflare D1).
+> 2. **NEVER save uploads to Render's local disk**: Render compute instances have ephemeral disks wiped on restarts and redeploys. Host files on Cloudflare R2, Cloudinary, or Google Drive.
+> 3. **NEVER deploy from personal student accounts**: Always register under a shared institutional department email (`cse-dept@jnnce.ac.in`) so faculty retain permanent ownership after student graduations.
+
+---
+
+## 2. On-Premise Institutional Server (College Data Center)
+
+If hosting directly on JNNCE campus infrastructure:
+
+### Prerequisites:
+- Ubuntu Server 22.04 LTS / Debian 12
+- Node.js v20+ LTS
+- Nginx & PM2
+
+### Quick Deployment Steps:
 ```bash
-cp .env.example .env
+# 1. Clone repository
+git clone https://github.com/jnnce-cse/cosmosphere.git /var/www/cosmosphere
+cd /var/www/cosmosphere
+
+# 2. Install dependencies & compile
+npm run setup
+npm run build
+
+# 3. Setup database
+npm run db:setup
+
+# 4. Start backend with PM2
+cd server
+pm2 start dist/index.js --name "cosmosphere-api"
+
+# 5. Serve client/dist with Nginx and proxy /api/v1 to http://127.0.0.1:4000
 ```
-Populate the environment variables:
-- `PORT`: Backend server port (default: 4000)
-- `JWT_SECRET`: High-entropy 64-character secret
-- `DATABASE_URL`: Path to SQLite database file (e.g. `./data/cosmosphere.sqlite`)
-- `CORS_ORIGIN`: Allowed frontend origin URL (e.g. `http://localhost:5173` or production domain)
-- `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`: For Google Workspace Single Sign-On
 
 ---
 
-## 3. Step-by-Step Production Deployment
+## 3. Environment Variables Reference
 
-### Option A: Standard Node.js / Linux Server / VPS
-1. **Clone repository:**
-   ```bash
-   git clone https://github.com/jnnce-cse/cosmosphere.git /var/www/cosmosphere
-   cd /var/www/cosmosphere
-   ```
-
-2. **Install dependencies and build:**
-   ```bash
-   npm run setup
-   npm run build
-   ```
-
-3. **Run database migrations and seed default roles:**
-   ```bash
-   npm run db:migrate
-   npm run db:seed
-   ```
-
-4. **Provision the initial institutional Super Admin:**
-   ```bash
-   npm run admin:provision -- --email="hod.cse@jnnce.ac.in" --name="HOD CSE"
-   ```
-
-5. **Run under Process Manager (PM2):**
-   ```bash
-   pm2 start server/dist/index.js --name "cosmosphere-api"
-   ```
-
-6. **Serve Frontend with Nginx:**
-   Proxy `/api` to `http://localhost:4000` and serve `client/dist` statically with SPA fallback (`try_files $uri $uri/ /index.html;`).
-
----
-
-## 4. Administrative Handover & Access Recovery
-If an administrator leaves the institution or changes roles:
-1. **Access Recovery:**
-   Run the CLI utility to promote a new institutional faculty email:
-   ```bash
-   npm run admin:recover -- --email="new.coordinator@jnnce.ac.in"
-   ```
-2. **Revocation:**
-   In the Admin Dashboard -> Role Management tab, revoke administrative roles from past coordinators.
-3. **Audit Inspection:**
-   All administrative transitions remain permanently recorded in the Audit Logs table.
-
----
-
-## 5. Backup & Restoration
-- **Backup:**
-  SQLite supports safe hot backups while running in WAL mode:
-  ```bash
-  sqlite3 data/cosmosphere.sqlite ".backup 'backup-$(date +%F).sqlite'"
-  ```
-- **Restore:**
-  Stop the service, replace `cosmosphere.sqlite` with the backup file, and restart the service.
+| Variable | Required | Default | Purpose |
+| :--- | :--- | :--- | :--- |
+| `PORT` | No | `4000` | Port for the backend API |
+| `NODE_ENV` | Yes | `development` | Set to `production` in live deployments |
+| `JWT_SECRET` | Yes | - | High-entropy secret key for signing session tokens (min 64 chars in prod) |
+| `CLIENT_URL` | Yes | `http://localhost:5173` | Production URL of the frontend (e.g. `https://cosmosphere-jnnce.pages.dev`) |
+| `DATABASE_URL` | No | `./data/cosmosphere.sqlite` | SQLite database file location or Turso/libSQL cloud connection string |
+| `DISABLE_DEV_AUTH` | Yes | `false` | Must be `true` in production to prevent bypass logins |
+| `MAX_UPLOAD_SIZE_MB`| No | `50` | Maximum upload size threshold for PDFs and images |
+| `R2_ACCOUNT_ID` | Optional | - | Cloudflare R2 Account ID for media storage |
+| `R2_ACCESS_KEY_ID` | Optional | - | Cloudflare R2 Access Key |
+| `R2_SECRET_ACCESS_KEY` | Optional | - | Cloudflare R2 Secret Key |
+| `R2_BUCKET_NAME` | Optional | - | Cloudflare R2 Bucket Name for permanent file storage |

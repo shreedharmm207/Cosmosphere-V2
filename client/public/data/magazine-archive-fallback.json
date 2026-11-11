@@ -1,5 +1,5 @@
 {
-  "_generated_at": "2026-11-05T19:56:49.417Z",
+  "_generated_at": "2026-11-11T15:57:11.614Z",
   "_notice": "Static offline snapshot. Used for zero-cost client read-through if Cloudflare D1 reaches daily row-read quota.",
   "total_issues": 2,
   "issues": [
@@ -17,7 +17,7 @@
       "download_count": 12,
       "status": "published",
       "published_at": "2026-01-10T00:00:00.000Z",
-      "created_at": "2026-11-05 19:55:42"
+      "created_at": "2026-11-11 15:56:39"
     },
     {
       "id": "iss_cosmobit_issue5_may2026",
@@ -33,7 +33,7 @@
       "download_count": 48,
       "status": "published",
       "published_at": "2026-05-15T00:00:00.000Z",
-      "created_at": "2026-11-05 19:55:42"
+      "created_at": "2026-11-11 15:56:39"
     }
   ],
   "articles": [

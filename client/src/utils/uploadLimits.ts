@@ -40,12 +40,13 @@ export const UPLOAD_LIMITS = {
     description: 'Up to 2 MB'
   },
   BULK_ROSTER: {
-    maxBytes: 5 * 1024 * 1024,
-    maxMb: 5,
+    maxBytes: 10 * 1024 * 1024,
+    maxMb: 10,
     maxStudentsPerBatch: 5000,
-    accept: '.csv,.txt,.tsv,text/csv,text/plain',
+    maxFacultyPerBatch: 1000,
+    accept: '.xlsx,.xls,.csv,.txt,.tsv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv,text/plain',
     label: 'Roster Spreadsheet',
-    description: 'CSV or TSV up to 5 MB (max 5,000 students)'
+    description: 'Excel (.xlsx/.xls) or CSV up to 10 MB'
   },
   DOCUMENT_PROOF: {
     maxBytes: 5 * 1024 * 1024,

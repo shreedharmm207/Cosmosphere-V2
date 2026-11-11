@@ -368,6 +368,19 @@ export const MagazineReaderPage: React.FC = () => {
             </button>
           </div>
 
+          {issue.gdrive_url && (
+            <a
+              href={issue.gdrive_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="p-2 border border-olive/30 dark:border-sage/30 hover:bg-olive/10 transition flex items-center gap-1.5 text-xs font-mono text-olive dark:text-sage"
+              title="Open Original on Google Drive"
+            >
+              <ExternalLink className="w-4 h-4" />
+              <span className="hidden md:inline">Drive ↗</span>
+            </a>
+          )}
+
           <button
             onClick={handleDownload}
             className="p-2 border border-charcoal/15 dark:border-cream/15 hover:bg-charcoal/10 dark:hover:bg-cream/10 transition"

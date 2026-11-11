@@ -1,12 +1,14 @@
 import React, { useState } from 'react';
 import { EventGalleryItem, CosmosEvent } from '../../types';
-import { Trophy, Award, Camera, Sparkles, ExternalLink, Quote } from 'lucide-react';
+import { Trophy, Award, Camera, Sparkles, ExternalLink, Quote, ZoomIn } from 'lucide-react';
+import { EventGlimpseModal } from './EventGlimpseModal';
 
 interface EventGalleryShowcaseProps {
   event: CosmosEvent;
   galleryItems?: EventGalleryItem[];
   reportContent?: string;
   className?: string;
+  onOpenGlimpse?: () => void;
 }
 
 export const EventGalleryShowcase: React.FC<EventGalleryShowcaseProps> = ({
@@ -14,8 +16,10 @@ export const EventGalleryShowcase: React.FC<EventGalleryShowcaseProps> = ({
   galleryItems = [],
   reportContent,
   className = '',
+  onOpenGlimpse,
 }) => {
   const [selectedPhoto, setSelectedPhoto] = useState<EventGalleryItem | null>(null);
+  const [isGlimpseModalOpen, setIsGlimpseModalOpen] = useState(false);
 
   // Parse gallery from event if string
   let parsedGallery: EventGalleryItem[] = galleryItems;
@@ -59,14 +63,22 @@ export const EventGalleryShowcase: React.FC<EventGalleryShowcaseProps> = ({
     }
   }
 
-  if (parsedGallery.length === 0 && winners.length === 0 && !reportContent && !event.post_event_report) {
+  if (parsedGallery.length === 0 && winners.length === 0 && !reportContent && !event.post_event_report && !event.poster_url) {
     return null;
   }
 
+  const handleOpenGlimpse = () => {
+    if (onOpenGlimpse) {
+      onOpenGlimpse();
+    } else {
+      setIsGlimpseModalOpen(true);
+    }
+  };
+
   return (
-    <div className={`space-y-8 my-10 ${className}`}>
+    <div className={`space-y-8 my-8 ${className}`}>
       {/* Header */}
-      <div className="border-b editorial-rule pb-4 flex items-end justify-between">
+      <div className="border-b editorial-rule pb-4 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <span className="text-[10px] uppercase tracking-widest font-mono text-olive dark:text-sage font-bold flex items-center gap-2">
             <Sparkles className="w-3.5 h-3.5" />
@@ -76,9 +88,14 @@ export const EventGalleryShowcase: React.FC<EventGalleryShowcaseProps> = ({
             Highlights, Artifacts & Key Takeaways
           </h3>
         </div>
-        <span className="text-xs font-mono text-charcoal-subtle dark:text-cream-subtle hidden sm:inline-block">
-          Official Archival Record
-        </span>
+
+        <button
+          onClick={handleOpenGlimpse}
+          className="btn-editorial-outline text-xs py-1.5 px-3 flex items-center gap-1.5 self-start sm:self-auto hover:bg-olive hover:text-white dark:hover:bg-sage dark:hover:text-obsidian transition"
+        >
+          <Sparkles className="w-3.5 h-3.5 text-olive dark:text-sage" />
+          <span>Open Full Retrospective Glimpse ↗</span>
+        </button>
       </div>
 
       {/* Winners & Honors Spotlight (if any) */}
@@ -94,7 +111,8 @@ export const EventGalleryShowcase: React.FC<EventGalleryShowcaseProps> = ({
             {winners.map((winner, idx) => (
               <div
                 key={idx}
-                className="p-3 bg-canvas dark:bg-obsidian border border-charcoal/10 dark:border-cream/10 flex items-start gap-3"
+                onClick={handleOpenGlimpse}
+                className="p-3 bg-canvas dark:bg-obsidian border border-charcoal/10 dark:border-cream/10 flex items-start gap-3 cursor-pointer hover:border-olive transition"
               >
                 <div className="w-7 h-7 bg-olive/10 dark:bg-sage/10 text-olive dark:text-sage flex items-center justify-center flex-shrink-0 font-serif font-bold text-sm">
                   {idx + 1}
@@ -117,24 +135,25 @@ export const EventGalleryShowcase: React.FC<EventGalleryShowcaseProps> = ({
       {parsedGallery.length > 0 && (
         <div className="space-y-4">
           <div className="flex items-center justify-between text-xs font-mono text-charcoal-subtle dark:text-cream-subtle">
-            <span className="uppercase tracking-wider">Field Photography & Symposium Captures</span>
+            <span className="uppercase tracking-wider">Field Photography & Moment Captures</span>
             <span>{parsedGallery.length} Photographic Records</span>
           </div>
 
           {/* Asymmetric Mosaic Grid */}
           <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
-            {parsedGallery.map((item, idx) => {
-              // Asymmetric spans: 1st photo takes 8 cols, 2nd takes 4 cols, then 4/4/4 or 6/6
+            {parsedGallery.slice(0, 5).map((item, idx) => {
               const colSpan =
                 idx === 0
-                  ? 'md:col-span-8 md:row-span-2'
+                  ? 'md:col-span-8'
                   : idx === 1
                   ? 'md:col-span-4'
-                  : idx % 3 === 2
+                  : idx === 2
                   ? 'md:col-span-4'
-                  : 'md:col-span-6';
+                  : idx === 3
+                  ? 'md:col-span-4'
+                  : 'md:col-span-4';
 
-              const heightClass = idx === 0 ? 'h-72 sm:h-96' : 'h-52 sm:h-64';
+              const heightClass = idx === 0 ? 'h-64 sm:h-80' : 'h-52 sm:h-64';
 
               return (
                 <div
@@ -149,7 +168,7 @@ export const EventGalleryShowcase: React.FC<EventGalleryShowcaseProps> = ({
                     loading="lazy"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-charcoal/90 via-charcoal/20 to-transparent opacity-90 transition-opacity" />
-                  
+
                   <div className="absolute bottom-0 left-0 right-0 p-4 text-white space-y-1">
                     {item.tag && (
                       <span className="inline-block px-1.5 py-0.5 bg-olive text-canvas text-[9px] font-mono uppercase tracking-wider font-bold">
@@ -172,6 +191,17 @@ export const EventGalleryShowcase: React.FC<EventGalleryShowcaseProps> = ({
               );
             })}
           </div>
+
+          {parsedGallery.length > 5 && (
+            <div className="text-center pt-2">
+              <button
+                onClick={handleOpenGlimpse}
+                className="text-xs font-mono text-olive dark:text-sage hover:underline uppercase tracking-wider font-bold"
+              >
+                + View {parsedGallery.length - 5} More Photos in Retrospective Lightbox ↗
+              </button>
+            </div>
+          )}
         </div>
       )}
 
@@ -238,6 +268,13 @@ export const EventGalleryShowcase: React.FC<EventGalleryShowcaseProps> = ({
           </div>
         </div>
       )}
+
+      {/* Full Glimpse Modal */}
+      <EventGlimpseModal
+        event={event}
+        isOpen={isGlimpseModalOpen}
+        onClose={() => setIsGlimpseModalOpen(false)}
+      />
     </div>
   );
 };

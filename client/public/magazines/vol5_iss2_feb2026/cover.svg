@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1100" width="800" height="1100">
+    <defs>
+      <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#1C231F"/>
+        <stop offset="100%" stop-color="#0E1210"/>
+      </linearGradient>
+      <linearGradient id="gold" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#8FA895"/>
+        <stop offset="100%" stop-color="#B2C2B6"/>
+      </linearGradient>
+    </defs>
+    <rect width="800" height="1100" fill="url(#bg)"/>
+    <rect x="40" y="40" width="720" height="1020" fill="none" stroke="#8FA895" stroke-width="1.5" stroke-opacity="0.4"/>
+    <text x="70" y="100" font-family="'Plus Jakarta Sans', sans-serif" font-size="14" font-weight="700" fill="#8FA895" letter-spacing="4">JAWAHARLAL NEHRU NATIONAL COLLEGE OF ENGINEERING</text>
+    <text x="70" y="125" font-family="'Plus Jakarta Sans', sans-serif" font-size="12" fill="#E6E3DC" opacity="0.7" letter-spacing="2">DEPARTMENT OF COMPUTER SCIENCE &amp; ENGINEERING</text>
+    <line x1="70" y1="150" x2="730" y2="150" stroke="#8FA895" stroke-width="1" opacity="0.3"/>
+    
+    <text x="70" y="270" font-family="'Playfair Display', serif" font-size="78" font-weight="900" fill="#F5F2EB" letter-spacing="-1">COSMOBIT</text>
+    <text x="70" y="320" font-family="'Plus Jakarta Sans', sans-serif" font-size="20" font-weight="600" fill="url(#gold)" letter-spacing="3">ANNUAL DEPARTMENTAL PERIODICAL</text>
+    
+    <rect x="70" y="380" width="660" height="420" fill="#141816" stroke="#8FA895" stroke-width="1" stroke-opacity="0.2"/>
+    <circle cx="400" cy="590" r="140" fill="none" stroke="#8FA895" stroke-width="1" stroke-dasharray="4 4" opacity="0.4"/>
+    <circle cx="400" cy="590" r="90" fill="none" stroke="#8FA895" stroke-width="1.5" opacity="0.6"/>
+    <text x="400" y="598" font-family="'Playfair Display', serif" font-size="28" font-weight="700" fill="#F5F2EB" text-anchor="middle">VOL. 5 • ISSUE 2</text>
+    
+    <text x="70" y="860" font-family="'Playfair Display', serif" font-size="24" font-weight="700" fill="#F5F2EB">COSMOBIT Issue 2 (February 2026)</text>
+    <text x="70" y="895" font-family="'Plus Jakarta Sans', sans-serif" font-size="15" fill="#E6E3DC" opacity="0.8">Academic Session: 2025-2026</text>
+    
+    <line x1="70" y1="960" x2="730" y2="960" stroke="#8FA895" stroke-width="1" opacity="0.3"/>
+    <text x="70" y="1000" font-family="'Plus Jakarta Sans', sans-serif" font-size="11" fill="#8FA895" letter-spacing="2">COSMOS FORUM • CERTIFIED ARCHIVAL RECORD</text>
+    <text x="730" y="1000" font-family="'Plus Jakarta Sans', sans-serif" font-size="11" fill="#E6E3DC" opacity="0.6" text-anchor="end">AUTONOMOUS PRESERVATION</text>
+  </svg>

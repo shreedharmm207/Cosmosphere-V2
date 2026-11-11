@@ -327,10 +327,24 @@ class ApiService {
     return `${API_BASE}/documents/${docId}/file`;
   }
 
-  async updateEventGallery(eventId: string, gallery: EventGalleryItem[]) {
-    return this.request<{ message: string; gallery: EventGalleryItem[] }>(`/events/${eventId}/gallery`, {
+  async updateEventGallery(
+    eventId: string,
+    payload: EventGalleryItem[] | { gallery?: EventGalleryItem[]; poster_url?: string; promotional_text?: string; post_event_report?: string }
+  ) {
+    const body = Array.isArray(payload) ? { gallery: payload } : payload;
+    return this.request<{ message: string; gallery?: EventGalleryItem[]; event?: any }>(`/events/${eventId}/gallery`, {
       method: 'POST',
-      body: JSON.stringify({ gallery }),
+      body: JSON.stringify(body),
+    });
+  }
+
+  async broadcastEventNotice(
+    eventId: string,
+    payload: { title: string; message: string; target_audience?: string }
+  ) {
+    return this.request<{ message: string }>(`/events/${eventId}/broadcast-notice`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
     });
   }
 
@@ -572,6 +586,46 @@ class ApiService {
     });
   }
 
+  async updateFaculty(userId: string, payload: {
+    full_name?: string;
+    email?: string;
+    phone?: string;
+    bio?: string;
+    department?: string;
+  }) {
+    return this.request<{ message: string; faculty: any }>(`/admin/faculty/${userId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async deleteFaculty(userId: string) {
+    return this.request<{ message: string }>(`/admin/faculty/${userId}`, {
+      method: 'DELETE',
+    });
+  }
+
+  async createStudent(payload: {
+    full_name: string;
+    usn: string;
+    semester?: number;
+    section?: string;
+    phone?: string;
+    email?: string;
+    bio?: string;
+  }) {
+    return this.request<{ message: string; student: any }>('/admin/students', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async deleteStudent(userId: string) {
+    return this.request<{ message: string }>(`/admin/students/${userId}`, {
+      method: 'DELETE',
+    });
+  }
+
   // BULK STUDENT MANAGEMENT & SECTION PROMOTION
   async bulkUploadStudents(payload: {
     students: Array<{
@@ -627,6 +681,44 @@ class ApiService {
     return this.request<{ message: string; student: any }>(`/admin/students/${id}/reset-email`, {
       method: 'POST',
       body: JSON.stringify({ new_email, reason }),
+    });
+  }
+
+  async getStorageTelemetry() {
+    return this.request<{
+      telemetry: {
+        total_students: number;
+        total_events: number;
+        total_registrations: number;
+        total_attendance_logs: number;
+        attendance_logs_older_than_1_year: number;
+        attendance_logs_older_than_2_years: number;
+        expired_otps_count: number;
+        total_audit_logs: number;
+        audit_logs_older_than_2_years: number;
+        estimated_database_size_mb: number;
+      };
+    }>('/admin/maintenance/storage');
+  }
+
+  async purgeMaintenanceData(payload: {
+    purge_attendance_older_than_months?: number;
+    purge_expired_otps?: boolean;
+    purge_audit_logs_older_than_months?: number;
+    run_vacuum?: boolean;
+  }) {
+    return this.request<{
+      message: string;
+      purged: {
+        attendance_logs: number;
+        expired_otps: number;
+        audit_logs: number;
+        vacuum_reclaimed: boolean;
+        current_db_size_mb: number;
+      };
+    }>('/admin/maintenance/purge', {
+      method: 'POST',
+      body: JSON.stringify(payload),
     });
   }
 
@@ -735,6 +827,81 @@ class ApiService {
 
   async getAllBadges() {
     return this.request<{ badges: Badge[] }>('/badges');
+  }
+
+  // SCHOLAR JOURNEY (8-Semester Degree Milestones & Co-Curricular Activity)
+  async getScholarJourney(userId?: string) {
+    const qs = userId ? `?user_id=${encodeURIComponent(userId)}` : '';
+    return this.request<{
+      student: User;
+      stats: {
+        current_semester: number;
+        current_section: string;
+        completion_percentage: number;
+        total_events_attended: number;
+        total_events_registered: number;
+        total_badges: number;
+        total_certificates: number;
+        total_articles_published: number;
+        total_events_organised: number;
+        total_achievements: number;
+      };
+      semesters: Array<{
+        semester: number;
+        academic_focus: string;
+        status: 'completed' | 'active' | 'upcoming';
+        is_current: boolean;
+        events_count: number;
+        events: any[];
+      }>;
+      registrations: any[];
+      badges: Badge[];
+      certificates: Certificate[];
+      articles: Article[];
+      eventsOrganised: any[];
+      achievements: Achievement[];
+    }>(`/auth/journey${qs}`);
+  }
+
+  // FACULTY BULK UPLOAD (.xlsx / .csv)
+  async bulkUploadFaculty(faculty: any[]) {
+    return this.request<{
+      message: string;
+      stats: { total_processed: number; newly_added: number; updated: number };
+    }>('/admin/faculty/bulk-upload', {
+      method: 'POST',
+      body: JSON.stringify({ faculty }),
+    });
+  }
+
+  // MAGAZINE OCR & DRIVE INGESTION
+  async extractMagazineArticles(issueId: string) {
+    return this.request<{
+      message: string;
+      stats: { articlesInserted: number; achievementsInserted: number; totalArticlesDetected: number };
+    }>(`/issues/${issueId}/extract-articles`, {
+      method: 'POST',
+    });
+  }
+
+  async ingestMagazineFromGDrive(payload: {
+    gdrive_url: string;
+    volume?: number;
+    issue_number?: number;
+    title?: string;
+    academic_year?: string;
+    theme?: string;
+    editorial_note?: string;
+    extract_articles?: boolean;
+  }) {
+    return this.request<{
+      message: string;
+      issue: MagazineIssue;
+      extraction?: { articlesInserted: number; achievementsInserted: number; totalArticlesDetected: number };
+    }>('/issues/ingest-gdrive', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
   }
 
   // NOTIFICATIONS & BROADCASTS

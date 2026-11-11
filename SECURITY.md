@@ -33,6 +33,7 @@ COSMOSPHERE is engineered with defense-in-depth across the application lifecycle
    - Super Admin accounts can be transferred or recovered through a documented CLI maintenance script (`npm run admin:create` / `npm run admin:recover`) without code modifications.
    - Every administrative role assignment or revocation writes an immutable audit record to `audit_logs` tracking the actor, target, timestamp, and IP address.
 
-7. **Data Privacy:**
+7. **Data Privacy & Threat Protections:**
    - Sensitive personal information (phone numbers, email addresses, passwords) is never exposed on public API endpoints.
    - Event registration attendee lists are restricted strictly to authorized coordinators and administrators.
+   - For complete details on in-memory sliding-window rate limiting, geofenced anti-proxy attendance verification, and HTTP security headers, see [docs/SECURITY_AND_PRIVACY.md](file:///d:/Cosmosphere/docs/SECURITY_AND_PRIVACY.md).

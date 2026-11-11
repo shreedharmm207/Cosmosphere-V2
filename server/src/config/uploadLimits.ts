@@ -58,15 +58,22 @@ export const UPLOAD_LIMITS = {
     description: 'Personal headshot or profile portrait.'
   },
 
-  // 6. Bulk Student Roster Spreadsheet (CSV / TSV / Excel text)
-  // Section or departmental rosters (typically 60-1,000 students per batch)
+  // 6. Bulk Roster Spreadsheet (CSV / TSV / Excel .xlsx / .xls)
+  // Section or departmental rosters (typically 60-1,000 students or faculty members per batch)
   BULK_ROSTER: {
-    maxBytes: 5 * 1024 * 1024, // 5 MB (~50,000+ student rows)
-    maxMb: 5,
+    maxBytes: 10 * 1024 * 1024, // 10 MB (~50,000+ rows)
+    maxMb: 10,
     maxStudentsPerBatch: 5000,
-    allowedMimeTypes: ['text/csv', 'text/plain', 'text/tab-separated-values'],
-    label: 'Student Roster Spreadsheet',
-    description: 'Section-wise or departmental roster manifest exported from Excel.'
+    maxFacultyPerBatch: 1000,
+    allowedMimeTypes: [
+      'text/csv',
+      'text/plain',
+      'text/tab-separated-values',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'application/vnd.ms-excel'
+    ],
+    label: 'Roster Spreadsheet (.xlsx / .csv)',
+    description: 'Section-wise or departmental roster manifest exported from Excel or CSV.'
   },
 
   // 7. Verifiable Certificates & General Documents

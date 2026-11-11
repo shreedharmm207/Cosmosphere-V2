@@ -169,6 +169,7 @@ CREATE TABLE IF NOT EXISTS magazine_issues (
     editorial_note TEXT,
     cover_image_url TEXT NOT NULL,
     pdf_url TEXT NOT NULL,
+    gdrive_url TEXT, -- Direct Google Drive URL for original PDF
     pdf_size_bytes INTEGER DEFAULT 0,
     download_count INTEGER NOT NULL DEFAULT 0,
     status TEXT NOT NULL DEFAULT 'draft', -- 'draft', 'published', 'archived'

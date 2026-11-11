@@ -4,6 +4,7 @@ import { logger } from 'hono/logger';
 import { serve } from '@hono/node-server';
 import { config } from './config.js';
 import { authMiddleware } from './middleware/auth.js';
+import { globalApiRateLimiter, authStrictRateLimiter } from './middleware/rateLimiter.js';
 import { authRouter } from './routes/auth.js';
 import { issuesRouter } from './routes/issues.js';
 import { articlesRouter } from './routes/articles.js';
@@ -23,12 +24,17 @@ export const app = new Hono();
 // Global Middlewares
 app.use('*', logger());
 app.use('*', cors({
-  origin: config.isProduction
-    ? [config.clientUrl]
-    : [config.clientUrl, 'http://localhost:5173', 'http://127.0.0.1:5173'],
+  origin: (origin) => {
+    if (!origin) return '*';
+    if (!config.isProduction) return origin;
+    if (origin === config.clientUrl || origin.endsWith('.pages.dev') || origin.endsWith('.jnnce.ac.in') || origin.includes('localhost')) {
+      return origin;
+    }
+    return config.clientUrl;
+  },
   credentials: true,
   allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-  allowHeaders: ['Content-Type', 'Authorization'],
+  allowHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
 }));
 
 // Security Headers
@@ -37,8 +43,17 @@ app.use('*', async (c, next) => {
   c.header('X-Frame-Options', 'DENY');
   c.header('X-XSS-Protection', '1; mode=block');
   c.header('Referrer-Policy', 'strict-origin-when-cross-origin');
+  c.header('Permissions-Policy', 'camera=(), microphone=(), geolocation=(self)');
   await next();
 });
+
+// Rate Limiting Defenses (Anti-Brute Force & DoS Protection)
+app.use('/api/v1/auth/login', authStrictRateLimiter);
+app.use('/api/v1/auth/register*', authStrictRateLimiter);
+app.use('/api/v1/auth/request-otp', authStrictRateLimiter);
+app.use('/api/v1/auth/verify-otp', authStrictRateLimiter);
+app.use('/api/v1/auth/reset-password', authStrictRateLimiter);
+app.use('/api/v1/*', globalApiRateLimiter);
 
 // Authentication Context Middleware
 app.use('*', authMiddleware);

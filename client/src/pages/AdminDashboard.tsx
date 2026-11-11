@@ -32,12 +32,29 @@ import {
   GraduationCap,
   Save,
   Upload,
+  ExternalLink,
+  Sparkles,
+  Camera,
+  Database,
+  HardDrive,
+  Trash2,
 } from 'lucide-react';
+import * as XLSX from 'xlsx';
 import { UPLOAD_LIMITS, validateFileSize } from '../utils/uploadLimits';
+import { EventGlimpseStudioModal } from '../components/events/EventGlimpseStudioModal';
 
 export const AdminDashboard: React.FC = () => {
   const { user, canAccessAdmin, hasRole } = useAuth();
-  const [activeTab, setActiveTab] = useState<'overview' | 'faculty' | 'students' | 'reports' | 'issues' | 'articles' | 'events' | 'roles' | 'audit'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'faculty' | 'students' | 'reports' | 'issues' | 'articles' | 'events' | 'roles' | 'audit' | 'maintenance'>('overview');
+
+  // Storage & Space Maintenance State
+  const [storageData, setStorageData] = useState<any>(null);
+  const [storageLoading, setStorageLoading] = useState(false);
+  const [purgeAttendanceMonths, setPurgeAttendanceMonths] = useState(24);
+  const [purgeExpiredOtps, setPurgeExpiredOtps] = useState(true);
+  const [runVacuum, setRunVacuum] = useState(true);
+  const [purging, setPurging] = useState(false);
+  const [purgeFeedback, setPurgeFeedback] = useState<string | null>(null);
 
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [issues, setIssues] = useState<MagazineIssue[]>([]);
@@ -70,15 +87,21 @@ export const AdminDashboard: React.FC = () => {
   const [issueTheme, setIssueTheme] = useState('');
   const [issueCover, setIssueCover] = useState('https://images.unsplash.com/photo-1518770660439-4636190af475?q=80&w=1200');
   const [issuePdf, setIssuePdf] = useState('/assets/cosmobit-edition.pdf');
+  const [issueGdriveUrl, setIssueGdriveUrl] = useState('');
+  const [issueExtractOcr, setIssueExtractOcr] = useState(true);
+  const [extractingIssueId, setExtractingIssueId] = useState<string | null>(null);
+  const [facultyImportLoading, setFacultyImportLoading] = useState(false);
+  const [parsedStudentFileName, setParsedStudentFileName] = useState<string | null>(null);
 
   // New Event Form
   const [eventTitle, setEventTitle] = useState('');
   const [eventSlug, setEventSlug] = useState('');
-  const [eventCategory, setEventCategory] = useState<'Workshop' | 'Hackathon' | 'Seminar' | 'Contest'>('Workshop');
+  const [eventCategory, setEventCategory] = useState<'Workshop' | 'Hackathon' | 'Seminar' | 'Contest' | 'Cultural' | 'Sports'>('Workshop');
   const [eventIsPaid, setEventIsPaid] = useState(false);
   const [eventFeeRupees, setEventFeeRupees] = useState(50);
   const [eventUpiId, setEventUpiId] = useState('coordinator.cosmos@okaxis');
   const [eventUpiName, setEventUpiName] = useState('COSMOS Coordinator');
+  const [glimpseStudioEvent, setGlimpseStudioEvent] = useState<CosmosEvent | null>(null);
 
   // HOD Profile State
   const [hodName, setHodName] = useState(user?.full_name || 'Dr. Jalesh Kumar');
@@ -367,7 +390,44 @@ export const AdminDashboard: React.FC = () => {
     if (activeTab === 'reports') {
       loadParticipationReport();
     }
+    if (activeTab === 'maintenance') {
+      fetchStorageTelemetry();
+    }
   }, [activeTab, reportYear, reportSemester, reportSection]);
+
+  const fetchStorageTelemetry = async () => {
+    setStorageLoading(true);
+    try {
+      const res = await api.getStorageTelemetry();
+      setStorageData(res.telemetry);
+    } catch (err: any) {
+      console.error('Failed to load storage telemetry:', err);
+    } finally {
+      setStorageLoading(false);
+    }
+  };
+
+  const handlePurgeExecute = async () => {
+    if (!confirm('Are you sure you want to execute data maintenance? Old raw attendance logs older than selected months and expired OTPs will be cleaned to reclaim database space. Aggregate student event records will remain intact.')) {
+      return;
+    }
+    setPurging(true);
+    setPurgeFeedback(null);
+    try {
+      const res = await api.purgeMaintenanceData({
+        purge_attendance_older_than_months: purgeAttendanceMonths,
+        purge_expired_otps: purgeExpiredOtps,
+        run_vacuum: runVacuum,
+      });
+      setPurgeFeedback(res.message);
+      await fetchStorageTelemetry();
+      await loadAll();
+    } catch (err: any) {
+      setPurgeFeedback('Purge failed: ' + err.message);
+    } finally {
+      setPurging(false);
+    }
+  };
 
   const inspectAttendees = async (eventId: string) => {
     setSelectedEventId(eventId);
@@ -382,20 +442,132 @@ export const AdminDashboard: React.FC = () => {
   const handleCreateIssue = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await api.createIssue({
-        volume: Number(issueVol),
-        issue_number: Number(issueNum),
-        title: issueTitle,
-        academic_year: issueYear,
-        theme: issueTheme,
-        cover_image_url: issueCover,
-        pdf_url: issuePdf,
-        status: 'draft',
-      });
+      let createdIssueId: string | null = null;
+      if (issueGdriveUrl && issueGdriveUrl.trim()) {
+        const res = await api.ingestMagazineFromGDrive({
+          gdrive_url: issueGdriveUrl.trim(),
+          volume: Number(issueVol),
+          issue_number: Number(issueNum),
+          title: issueTitle.trim(),
+          academic_year: issueYear.trim(),
+          theme: issueTheme.trim() || undefined,
+          extract_articles: issueExtractOcr,
+        });
+        createdIssueId = res.issue?.id;
+        if (res.extraction) {
+          alert(`Magazine successfully created! ${res.extraction.articlesInserted} articles mapped and ${res.extraction.achievementsInserted} student achievements archived.`);
+        }
+      } else {
+        const res = await api.createIssue({
+          volume: Number(issueVol),
+          issue_number: Number(issueNum),
+          title: issueTitle,
+          academic_year: issueYear,
+          theme: issueTheme,
+          cover_image_url: issueCover,
+          pdf_url: issuePdf,
+          gdrive_url: issueGdriveUrl.trim() || undefined,
+          status: 'published',
+        });
+        createdIssueId = res.issue?.id;
+        if (issueExtractOcr && createdIssueId) {
+          try {
+            const extRes = await api.extractMagazineArticles(createdIssueId);
+            alert(`Issue created. ${extRes.message}`);
+          } catch (e: any) {
+            console.warn('OCR extraction note:', e.message);
+          }
+        }
+      }
       setShowNewIssueModal(false);
       await loadAll();
     } catch (err: any) {
       alert(err.message || 'Failed to create issue');
+    }
+  };
+
+  const handleExtractArticles = async (issueId: string) => {
+    setExtractingIssueId(issueId);
+    try {
+      const res = await api.extractMagazineArticles(issueId);
+      alert(res.message);
+      await loadAll();
+    } catch (err: any) {
+      alert(err.message || 'Article extraction failed');
+    } finally {
+      setExtractingIssueId(null);
+    }
+  };
+
+  const handleFacultySpreadsheetUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const check = validateFileSize(file, 'BULK_ROSTER');
+    if (!check.valid) {
+      alert(check.error);
+      return;
+    }
+
+    setFacultyImportLoading(true);
+    try {
+      let rows: any[] = [];
+      const isExcel = file.name.endsWith('.xlsx') || file.name.endsWith('.xls');
+      if (isExcel) {
+        const buffer = await file.arrayBuffer();
+        const wb = XLSX.read(buffer, { type: 'array' });
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        rows = XLSX.utils.sheet_to_json(ws, { defval: '' });
+      } else {
+        const text = await file.text();
+        const lines = text.trim().split('\n');
+        for (const line of lines) {
+          if (!line.trim() || line.toLowerCase().startsWith('name,') || line.toLowerCase().startsWith('full name,')) continue;
+          const p = line.split(',').map((s) => s.trim());
+          if (p.length >= 2) {
+            rows.push({
+              full_name: p[0],
+              email: p[1],
+              role: p[2] || 'faculty',
+              department: p[3] || 'CSE',
+              phone: p[4] || '',
+              bio: p[5] || '',
+            });
+          }
+        }
+      }
+
+      const facultyPayload = rows.map((r: any) => {
+        const name = r.full_name || r.name || r['Full Name'] || r['Faculty Name'] || r['Name'] || '';
+        const email = r.email || r['Email'] || r['Institutional Email'] || '';
+        const role = r.role || r['Role'] || r['Designation'] || 'faculty';
+        const department = r.department || r.dept || r['Department'] || 'CSE';
+        const phone = r.phone || r['Phone'] || r['Contact'] || '';
+        const bio = r.bio || r['Bio'] || '';
+
+        return {
+          full_name: String(name).trim(),
+          email: String(email).trim().toLowerCase(),
+          role: String(role).trim(),
+          department: String(department).trim().toUpperCase(),
+          phone: String(phone).trim() || undefined,
+          bio: String(bio).trim() || undefined,
+        };
+      }).filter((f: any) => f.full_name && f.email);
+
+      if (facultyPayload.length === 0) {
+        alert('No valid faculty records found. Expected columns: Full Name, Institutional Email, Role (optional), Department (optional), Phone (optional)');
+        setFacultyImportLoading(false);
+        return;
+      }
+
+      const res = await api.bulkUploadFaculty(facultyPayload);
+      alert(`${res.message} (Processed: ${res.stats.total_processed}, Added: ${res.stats.newly_added}, Updated: ${res.stats.updated})`);
+      await loadAll();
+    } catch (err: any) {
+      alert(err.message || 'Faculty spreadsheet upload failed');
+    } finally {
+      setFacultyImportLoading(false);
     }
   };
 
@@ -589,6 +761,18 @@ export const AdminDashboard: React.FC = () => {
               </button>
             </>
           )}
+          {hasRole('super_admin', 'admin', 'faculty_coordinator') && (
+            <button
+              onClick={() => { setActiveTab('maintenance'); setSelectedEventId(null); }}
+              className={`px-3 py-1.5 text-xs font-mono uppercase tracking-wider transition ${
+                activeTab === 'maintenance'
+                  ? 'bg-olive text-canvas dark:bg-sage dark:text-obsidian font-bold'
+                  : 'text-charcoal-subtle dark:text-cream-subtle hover:text-charcoal dark:hover:text-cream'
+              }`}
+            >
+              Storage & Purge
+            </button>
+          )}
         </div>
       </div>
 
@@ -670,6 +854,7 @@ export const AdminDashboard: React.FC = () => {
                 <option value="A">Section A</option>
                 <option value="B">Section B</option>
                 <option value="C">Section C</option>
+                <option value="D">Section D</option>
               </select>
             </div>
 
@@ -873,6 +1058,72 @@ export const AdminDashboard: React.FC = () => {
                   </table>
                 </div>
               </div>
+
+              {/* Faculty On-Duty Class Absence Verification Table */}
+              <div className="space-y-4 pt-6 border-t editorial-rule">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <h3 className="font-serif font-bold text-xl text-charcoal dark:text-cream">
+                      Faculty On-Duty Attendance Verification Log
+                    </h3>
+                    <p className="text-xs font-mono text-charcoal-subtle dark:text-cream-subtle mt-0.5">
+                      Confirm student co-curricular attendance to grant class on-duty attendance exemptions.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="overflow-x-auto border border-charcoal/15 dark:border-cream/15 bg-canvas dark:bg-obsidian">
+                  <table className="w-full text-left text-xs font-mono text-charcoal dark:text-cream">
+                    <thead className="bg-canvas-subtle dark:bg-obsidian-subtle border-b editorial-rule text-[10px] uppercase tracking-wider text-charcoal-subtle dark:text-cream-subtle font-bold">
+                      <tr>
+                        <th className="p-3">Event Date & Time</th>
+                        <th className="p-3">Event Assembly</th>
+                        <th className="p-3">USN</th>
+                        <th className="p-3">Student Name</th>
+                        <th className="p-3">Sem & Sec</th>
+                        <th className="p-3">Venue</th>
+                        <th className="p-3 text-right">Attendance Record</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-charcoal/10 dark:divide-cream/10 text-[11px]">
+                      {(!reportData.attendance_logs || reportData.attendance_logs.length === 0) ? (
+                        <tr>
+                          <td colSpan={7} className="p-6 text-center text-charcoal-subtle font-mono">
+                            No attendance logs match the selected filter.
+                          </td>
+                        </tr>
+                      ) : (
+                        reportData.attendance_logs.map((log: any) => (
+                          <tr key={log.id} className="hover:bg-olive/5 dark:hover:bg-sage/5 transition">
+                            <td className="p-3 font-bold text-olive dark:text-sage">
+                              {new Date(log.event_start).toLocaleDateString()} {new Date(log.event_start).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                            </td>
+                            <td className="p-3 font-sans font-bold text-charcoal dark:text-cream">
+                              {log.event_title}
+                              <span className="block text-[10px] font-mono font-normal text-charcoal-subtle">{log.event_category}</span>
+                            </td>
+                            <td className="p-3 font-bold text-olive dark:text-sage">{log.usn}</td>
+                            <td className="p-3 font-sans font-medium text-charcoal dark:text-cream">{log.student_name}</td>
+                            <td className="p-3">Sem {log.semester || '-'} - {log.section || '-'}</td>
+                            <td className="p-3 text-charcoal-subtle">{log.event_venue || 'Campus'}</td>
+                            <td className="p-3 text-right">
+                              {log.attended ? (
+                                <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-950/20 px-2 py-0.5 border border-emerald-500/30">
+                                  ✓ Verified Present ({log.attended_at ? new Date(log.attended_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Confirmed'})
+                                </span>
+                              ) : (
+                                <span className="text-[10px] text-charcoal-subtle uppercase">
+                                  Registered (Absent)
+                                </span>
+                              )}
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
             </>
           )}
         </div>
@@ -1036,13 +1287,26 @@ export const AdminDashboard: React.FC = () => {
                 The HOD assigns faculty members and designates COSMOS Forum Coordinators who have authority to manage events, delegate student coordinators, and review reports.
               </p>
             </div>
-            <button
-              onClick={() => setShowAddFacultyModal(true)}
-              className="btn-editorial-solid text-xs py-2 px-4 flex items-center gap-1.5"
-            >
-              <UserPlus className="w-4 h-4" />
-              <span>Add Faculty Member</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-3">
+              <label className="btn-editorial-outline text-xs py-2 px-3 flex items-center gap-1.5 cursor-pointer">
+                <FileSpreadsheet className="w-4 h-4 text-olive dark:text-sage" />
+                <span>{facultyImportLoading ? 'Importing...' : 'Import Faculty (.xlsx / .csv)'}</span>
+                <input
+                  type="file"
+                  accept={UPLOAD_LIMITS.BULK_ROSTER.accept}
+                  className="hidden"
+                  disabled={facultyImportLoading}
+                  onChange={handleFacultySpreadsheetUpload}
+                />
+              </label>
+              <button
+                onClick={() => setShowAddFacultyModal(true)}
+                className="btn-editorial-solid text-xs py-2 px-4 flex items-center gap-1.5"
+              >
+                <UserPlus className="w-4 h-4" />
+                <span>Add Faculty Member</span>
+              </button>
+            </div>
           </div>
 
           <div className="border border-charcoal/15 dark:border-cream/15 overflow-x-auto bg-canvas-subtle dark:bg-obsidian-subtle">
@@ -1083,20 +1347,39 @@ export const AdminDashboard: React.FC = () => {
                       <td className="p-4 text-charcoal-subtle dark:text-cream-subtle">
                         {f.department || 'CSE'} {f.phone ? `• ${f.phone}` : ''}
                       </td>
-                      <td className="p-4 text-right">
+                      <td className="p-4 text-right space-x-2">
                         {isHod ? (
                           <span className="text-[10px] text-charcoal/40 italic">Principal Authority</span>
                         ) : (
-                          <button
-                            onClick={() => handleToggleFacultyRole(f.id, isCoord ? 'faculty_coordinator' : 'faculty')}
-                            className={`px-2.5 py-1 text-[10px] font-mono uppercase tracking-wider transition border ${
-                              isCoord
-                                ? 'bg-amber-950/20 text-amber-700 dark:text-amber-400 border-amber-500/30 hover:bg-amber-950/40'
-                                : 'bg-olive text-canvas dark:bg-sage dark:text-obsidian border-olive dark:border-sage font-bold'
-                            }`}
-                          >
-                            {isCoord ? 'Revoke Coordinator' : 'Assign COSMOS Coordinator'}
-                          </button>
+                          <>
+                            <button
+                              onClick={() => handleToggleFacultyRole(f.id, isCoord ? 'faculty_coordinator' : 'faculty')}
+                              className={`px-2.5 py-1 text-[10px] font-mono uppercase tracking-wider transition border ${
+                                isCoord
+                                  ? 'bg-amber-950/20 text-amber-700 dark:text-amber-400 border-amber-500/30 hover:bg-amber-950/40'
+                                  : 'bg-olive text-canvas dark:bg-sage dark:text-obsidian border-olive dark:border-sage font-bold'
+                              }`}
+                            >
+                              {isCoord ? 'Revoke Coordinator' : 'Assign COSMOS Coordinator'}
+                            </button>
+                            <button
+                              onClick={async () => {
+                                if (confirm(`Are you sure you want to remove faculty member ${f.full_name}?`)) {
+                                  try {
+                                    await api.deleteFaculty(f.id);
+                                    alert('Faculty member removed.');
+                                    await loadFaculty();
+                                    await loadAll();
+                                  } catch (err: any) {
+                                    alert(err.message || 'Failed to remove faculty member');
+                                  }
+                                }
+                              }}
+                              className="px-2 py-1 text-[10px] font-mono uppercase border border-red-500/30 text-red-600 dark:text-red-400 hover:bg-red-500/10"
+                            >
+                              Delete
+                            </button>
+                          </>
                         )}
                       </td>
                     </tr>
@@ -1311,33 +1594,47 @@ export const AdminDashboard: React.FC = () => {
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-3">
-                <label className="btn-editorial-outline text-[11px] py-1 px-3 flex items-center gap-1.5 cursor-pointer">
+                <label className="btn-editorial-outline text-[11px] py-1.5 px-3 flex items-center gap-1.5 cursor-pointer">
                   <Upload className="w-3.5 h-3.5" />
-                  <span>Import .CSV / Excel Export</span>
+                  <span>Import .xlsx / .xls / .csv</span>
                   <input
                     type="file"
                     accept={UPLOAD_LIMITS.BULK_ROSTER.accept}
                     className="hidden"
-                    onChange={(e) => {
+                    onChange={async (e) => {
                       const file = e.target.files?.[0];
-                      if (file) {
-                        const check = validateFileSize(file, 'BULK_ROSTER');
-                        if (!check.valid) {
-                          alert(check.error);
-                          return;
-                        }
-                        const reader = new FileReader();
-                        reader.onload = (event) => {
-                          const text = event.target?.result as string;
+                      if (!file) return;
+                      const check = validateFileSize(file, 'BULK_ROSTER');
+                      if (!check.valid) {
+                        alert(check.error);
+                        return;
+                      }
+                      try {
+                        const isExcel = file.name.endsWith('.xlsx') || file.name.endsWith('.xls');
+                        if (isExcel) {
+                          const buffer = await file.arrayBuffer();
+                          const wb = XLSX.read(buffer, { type: 'array' });
+                          const ws = wb.Sheets[wb.SheetNames[0]];
+                          const csv = XLSX.utils.sheet_to_csv(ws);
+                          setBulkCsvText(csv);
+                        } else {
+                          const text = await file.text();
                           setBulkCsvText(text);
-                        };
-                        reader.readAsText(file);
+                        }
+                        setParsedStudentFileName(file.name);
+                      } catch (err: any) {
+                        alert('Error parsing spreadsheet: ' + err.message);
                       }
                     }}
                   />
                 </label>
+                {parsedStudentFileName && (
+                  <span className="text-[10px] font-mono text-olive dark:text-sage font-bold">
+                    ✓ Loaded: {parsedStudentFileName}
+                  </span>
+                )}
                 <span className="text-[10px] font-mono text-charcoal-subtle dark:text-cream-subtle">
-                  Max 5 MB • ~5,000 students
+                  Max 10 MB • ~5,000 students
                 </span>
                 <button
                   type="button"
@@ -1484,6 +1781,22 @@ Reethu S, 4JN23CS120, 6, A, 9845022001, reethu.s@jnnce.ac.in, Data structures le
                             className="px-2 py-1 text-[10px] font-mono uppercase bg-olive/10 text-olive dark:text-sage border border-olive/30 hover:bg-olive/20"
                           >
                             Reset Email
+                          </button>
+                          <button
+                            onClick={async () => {
+                              if (confirm(`Are you sure you want to remove student ${st.full_name} (${st.usn})?`)) {
+                                try {
+                                  await api.deleteStudent(st.id);
+                                  alert('Student removed successfully.');
+                                  await loadAll();
+                                } catch (err: any) {
+                                  alert(err.message || 'Failed to remove student');
+                                }
+                              }
+                            }}
+                            className="px-2 py-1 text-[10px] font-mono uppercase border border-red-500/30 text-red-600 dark:text-red-400 hover:bg-red-500/10"
+                          >
+                            Delete
                           </button>
                         </td>
                       </tr>
@@ -1709,12 +2022,34 @@ Reethu S, 4JN23CS120, 6, A, 9845022001, reethu.s@jnnce.ac.in, Data structures le
                     </td>
                     <td className="p-4">{iss.download_count}</td>
                     <td className="p-4 text-right">
-                      <button
-                        onClick={() => handleToggleIssueStatus(iss.id, iss.status)}
-                        className="px-3 py-1 border border-charcoal/20 dark:border-cream/20 text-[10px] uppercase tracking-wider hover:bg-charcoal/5 dark:hover:bg-cream/5 transition"
-                      >
-                        {iss.status === 'published' ? 'Unpublish' : 'Publish'}
-                      </button>
+                      <div className="flex items-center justify-end gap-2">
+                        {iss.gdrive_url && (
+                          <a
+                            href={iss.gdrive_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="px-2 py-1 text-[10px] text-olive dark:text-sage hover:underline flex items-center gap-1 border border-olive/30"
+                            title="Open on Google Drive"
+                          >
+                            <ExternalLink className="w-3 h-3" />
+                            <span>Drive</span>
+                          </a>
+                        )}
+                        <button
+                          onClick={() => handleExtractArticles(iss.id)}
+                          disabled={extractingIssueId === iss.id}
+                          className="px-2 py-1 border border-olive/40 text-olive dark:text-sage text-[10px] uppercase tracking-wider hover:bg-olive/10 transition disabled:opacity-50"
+                          title="Extract articles, authors & student achievements from magazine"
+                        >
+                          {extractingIssueId === iss.id ? 'Extracting...' : 'Extract OCR'}
+                        </button>
+                        <button
+                          onClick={() => handleToggleIssueStatus(iss.id, iss.status)}
+                          className="px-3 py-1 border border-charcoal/20 dark:border-cream/20 text-[10px] uppercase tracking-wider hover:bg-charcoal/5 dark:hover:bg-cream/5 transition"
+                        >
+                          {iss.status === 'published' ? 'Unpublish' : 'Publish'}
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -1802,6 +2137,27 @@ Reethu S, 4JN23CS120, 6, A, 9845022001, reethu.s@jnnce.ac.in, Data structures le
                       className="w-full px-3 py-2 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 dark:border-cream/15 text-charcoal dark:text-cream"
                     />
                   </div>
+                  <div>
+                    <label className="text-charcoal-subtle dark:text-cream-subtle block mb-1">
+                      Google Drive Link (Original PDF view & download link)
+                    </label>
+                    <input
+                      type="url"
+                      value={issueGdriveUrl}
+                      onChange={(e) => setIssueGdriveUrl(e.target.value)}
+                      placeholder="https://drive.google.com/file/d/1.../view"
+                      className="w-full px-3 py-2 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 dark:border-cream/15 text-charcoal dark:text-cream"
+                    />
+                  </div>
+                  <label className="flex items-center gap-2 text-xs font-mono text-charcoal dark:text-cream cursor-pointer pt-2">
+                    <input
+                      type="checkbox"
+                      checked={issueExtractOcr}
+                      onChange={(e) => setIssueExtractOcr(e.target.checked)}
+                      className="accent-olive dark:accent-sage"
+                    />
+                    <span>Automatically extract articles & student achievements via OCR</span>
+                  </label>
 
                   <div className="flex justify-end gap-3 pt-4">
                     <button
@@ -1937,14 +2293,26 @@ Reethu S, 4JN23CS120, 6, A, 9845022001, reethu.s@jnnce.ac.in, Data structures le
                   <h3 className="font-serif text-xl font-bold text-charcoal dark:text-cream">Attendee Manifest</h3>
                   <p className="text-xs font-mono text-charcoal-subtle dark:text-cream-subtle">{attendees.length} Verified Student Registrations</p>
                 </div>
-                <a
-                  href={api.getExportAttendeesUrl(selectedEventId)}
-                  className="btn-editorial-outline text-xs"
-                  download
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  <span>Export Manifest (CSV)</span>
-                </a>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => {
+                      const targetEvt = events.find((e) => e.id === selectedEventId);
+                      if (targetEvt) setGlimpseStudioEvent(targetEvt);
+                    }}
+                    className="btn-editorial-solid text-xs flex items-center gap-1.5"
+                  >
+                    <Camera className="w-3.5 h-3.5" />
+                    <span>Glimpse Studio</span>
+                  </button>
+                  <a
+                    href={api.getExportAttendeesUrl(selectedEventId)}
+                    className="btn-editorial-outline text-xs flex items-center gap-1.5"
+                    download
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Export Manifest (CSV)</span>
+                  </a>
+                </div>
               </div>
 
               {attendees.length === 0 ? (
@@ -2028,6 +2396,8 @@ Reethu S, 4JN23CS120, 6, A, 9845022001, reethu.s@jnnce.ac.in, Data structures le
                         <option value="Hackathon">Hackathon</option>
                         <option value="Seminar">Seminar</option>
                         <option value="Contest">Contest</option>
+                        <option value="Cultural">Cultural Fest / Showcase</option>
+                        <option value="Sports">Sports Championship / Tournament</option>
                       </select>
                     </div>
                   </div>
@@ -2261,6 +2631,162 @@ Reethu S, 4JN23CS120, 6, A, 9845022001, reethu.s@jnnce.ac.in, Data structures le
             </table>
           </div>
         </div>
+      )}
+
+      {/* TAB: STORAGE & SPACE RECLAMATION (COSMOS COORDINATOR / HOD) */}
+      {activeTab === 'maintenance' && hasRole('super_admin', 'admin', 'faculty_coordinator') && (
+        <div className="space-y-8 animate-fadeIn">
+          <div className="border-b editorial-rule pb-4 flex flex-col md:flex-row md:items-end justify-between gap-4">
+            <div>
+              <div className="flex items-center gap-2 text-[10px] font-mono text-olive dark:text-sage font-bold uppercase tracking-editorial">
+                <HardDrive className="w-3.5 h-3.5" />
+                <span>Autonomous Lifecycle & Space Reclamation</span>
+              </div>
+              <h2 className="font-serif text-2xl font-bold text-charcoal dark:text-cream mt-1">
+                Database Telemetry & Zero-Cost Maintenance
+              </h2>
+              <p className="text-xs font-mono text-charcoal-subtle dark:text-cream-subtle mt-1">
+                Monitor storage usage and purge expired transient logs to keep COSMOSPHERE running permanently within free-tier limits.
+              </p>
+            </div>
+            <button
+              onClick={fetchStorageTelemetry}
+              disabled={storageLoading}
+              className="btn-editorial-outline text-xs py-2 px-3 flex items-center gap-1.5 self-start md:self-auto"
+            >
+              <Database className="w-3.5 h-3.5" />
+              <span>{storageLoading ? 'Refreshing...' : 'Refresh Telemetry'}</span>
+            </button>
+          </div>
+
+          {/* Storage Telemetry Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="border border-charcoal/15 dark:border-cream/15 p-5 bg-canvas-subtle dark:bg-obsidian-subtle">
+              <span className="text-[10px] font-mono uppercase tracking-widest text-charcoal-subtle dark:text-cream-subtle">Current Database Size</span>
+              <p className="font-serif text-3xl font-bold text-charcoal dark:text-cream mt-1">
+                {storageData?.estimated_database_size_mb ?? '—'} <span className="text-sm font-sans font-normal text-charcoal-subtle dark:text-cream-subtle">MB</span>
+              </p>
+              <p className="text-[10px] font-mono text-olive dark:text-sage mt-2">
+                &lt; 0.1% of Free Tier (9,000 MB limit)
+              </p>
+            </div>
+
+            <div className="border border-charcoal/15 dark:border-cream/15 p-5 bg-canvas-subtle dark:bg-obsidian-subtle">
+              <span className="text-[10px] font-mono uppercase tracking-widest text-charcoal-subtle dark:text-cream-subtle">Total Students Enrolled</span>
+              <p className="font-serif text-3xl font-bold text-charcoal dark:text-cream mt-1">
+                {storageData?.total_students ?? '—'}
+              </p>
+              <p className="text-[10px] font-mono text-charcoal-subtle dark:text-cream-subtle mt-2">
+                Across 8 Semesters & Sec A, B, C, D
+              </p>
+            </div>
+
+            <div className="border border-charcoal/15 dark:border-cream/15 p-5 bg-canvas-subtle dark:bg-obsidian-subtle">
+              <span className="text-[10px] font-mono uppercase tracking-widest text-charcoal-subtle dark:text-cream-subtle">Attendance Logs (&gt; 2 Yrs)</span>
+              <p className="font-serif text-3xl font-bold text-charcoal dark:text-cream mt-1">
+                {storageData?.attendance_logs_older_than_2_years ?? 0}
+              </p>
+              <p className="text-[10px] font-mono text-charcoal-subtle dark:text-cream-subtle mt-2">
+                Eligible for space reclamation
+              </p>
+            </div>
+
+            <div className="border border-charcoal/15 dark:border-cream/15 p-5 bg-canvas-subtle dark:bg-obsidian-subtle">
+              <span className="text-[10px] font-mono uppercase tracking-widest text-charcoal-subtle dark:text-cream-subtle">Expired OTP Codes</span>
+              <p className="font-serif text-3xl font-bold text-charcoal dark:text-cream mt-1">
+                {storageData?.expired_otps_count ?? 0}
+              </p>
+              <p className="text-[10px] font-mono text-charcoal-subtle dark:text-cream-subtle mt-2">
+                Transient verification tokens
+              </p>
+            </div>
+          </div>
+
+          {/* Purge & Space Reclamation Action Form */}
+          <div className="border border-charcoal/15 dark:border-cream/15 p-6 bg-canvas-subtle dark:bg-obsidian-subtle space-y-6">
+            <div>
+              <h3 className="font-serif text-lg font-bold text-charcoal dark:text-cream flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-olive dark:text-sage" />
+                <span>One-Click Space Recovery & Safe Pruning</span>
+              </h3>
+              <p className="text-xs font-mono text-charcoal-subtle dark:text-cream-subtle mt-1">
+                Safely purges raw geolocation logs and expired transient tokens while strictly preserving student participation records, certificates, and magazine articles.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-2">
+              <div>
+                <label className="block text-xs font-mono font-bold text-charcoal dark:text-cream mb-2">
+                  Purge Attendance Logs Older Than
+                </label>
+                <select
+                  value={purgeAttendanceMonths}
+                  onChange={(e) => setPurgeAttendanceMonths(Number(e.target.value))}
+                  className="w-full text-xs font-mono bg-canvas dark:bg-obsidian border border-charcoal/20 dark:border-cream/20 p-2.5 text-charcoal dark:text-cream focus:outline-none focus:border-olive dark:focus:border-sage"
+                >
+                  <option value={12}>12 Months (1 Academic Year)</option>
+                  <option value={24}>24 Months (2 Academic Years - Recommended)</option>
+                  <option value={36}>36 Months (3 Academic Years)</option>
+                  <option value={48}>48 Months (Graduated Batches)</option>
+                </select>
+                <span className="block text-[10px] font-mono text-charcoal-subtle dark:text-cream-subtle mt-1.5">
+                  Raw GPS/device logs removed; student attendee counts preserved.
+                </span>
+              </div>
+
+              <div className="flex flex-col justify-center space-y-3">
+                <label className="flex items-center gap-2 cursor-pointer text-xs font-mono text-charcoal dark:text-cream">
+                  <input
+                    type="checkbox"
+                    checked={purgeExpiredOtps}
+                    onChange={(e) => setPurgeExpiredOtps(e.target.checked)}
+                    className="accent-olive dark:accent-sage"
+                  />
+                  <span>Purge Expired Student OTP Tokens</span>
+                </label>
+                <label className="flex items-center gap-2 cursor-pointer text-xs font-mono text-charcoal dark:text-cream">
+                  <input
+                    type="checkbox"
+                    checked={runVacuum}
+                    onChange={(e) => setRunVacuum(e.target.checked)}
+                    className="accent-olive dark:accent-sage"
+                  />
+                  <span>Compacting & Defragment Database (VACUUM)</span>
+                </label>
+              </div>
+
+              <div className="flex flex-col justify-end">
+                <button
+                  onClick={handlePurgeExecute}
+                  disabled={purging}
+                  className="btn-editorial-solid text-xs py-3 px-5 flex items-center justify-center gap-2 font-mono uppercase tracking-wider"
+                >
+                  <Trash2 className="w-4 h-4" />
+                  <span>{purging ? 'Reclaiming Space...' : 'Execute Space Purge'}</span>
+                </button>
+              </div>
+            </div>
+
+            {purgeFeedback && (
+              <div className="p-3 bg-olive/10 dark:bg-sage/10 border border-olive/30 dark:border-sage/30 text-xs font-mono text-olive dark:text-sage">
+                {purgeFeedback}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Glimpse Studio Modal */}
+      {glimpseStudioEvent && (
+        <EventGlimpseStudioModal
+          event={glimpseStudioEvent}
+          isOpen={!!glimpseStudioEvent}
+          onClose={() => setGlimpseStudioEvent(null)}
+          onSuccess={async () => {
+            const eRes = await api.getEvents();
+            setEvents(eRes.events);
+          }}
+        />
       )}
     </div>
   );

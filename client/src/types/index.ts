@@ -25,6 +25,7 @@ export interface MagazineIssue {
   editorial_note?: string;
   cover_image_url: string;
   pdf_url: string;
+  gdrive_url?: string;
   pdf_size_bytes: number;
   download_count: number;
   status: 'draft' | 'published' | 'archived';
@@ -319,6 +320,20 @@ export interface ParticipationReport {
     events_attended?: number;
     certificates_count: number;
     badges_count: number;
+  }>;
+  attendance_logs?: Array<{
+    id: string;
+    usn: string;
+    student_name: string;
+    semester: number;
+    section: string;
+    event_id: string;
+    event_title: string;
+    event_category: string;
+    event_start: string;
+    event_venue?: string;
+    attended: number;
+    attended_at?: string;
   }>;
   semester_breakdown?: Array<{
     semester: number;

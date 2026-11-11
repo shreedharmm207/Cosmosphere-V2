@@ -31,11 +31,22 @@ import {
   Eye,
   Check,
   RefreshCw,
+  GraduationCap,
+  Milestone,
+  Compass,
+  Trophy,
+  ArrowRight,
+  Camera,
 } from 'lucide-react';
+import { EventGlimpseStudioModal } from '../components/events/EventGlimpseStudioModal';
 
 export const StudentDashboard: React.FC = () => {
   const { user } = useAuth();
-  const [activeTab, setActiveTab] = useState<'passes' | 'badges' | 'certificates' | 'propose' | 'events-organised' | 'notices'>('passes');
+  const [activeTab, setActiveTab] = useState<'journey' | 'passes' | 'badges' | 'certificates' | 'propose' | 'events-organised' | 'notices'>('journey');
+
+  const [journeyData, setJourneyData] = useState<any | null>(null);
+  const [journeyLoading, setJourneyLoading] = useState<boolean>(true);
+  const [selectedJourneySem, setSelectedJourneySem] = useState<number | 'all'>('all');
 
   const [registrations, setRegistrations] = useState<any[]>([]);
   const [upcomingEvents, setUpcomingEvents] = useState<EventItem[]>([]);
@@ -76,6 +87,7 @@ export const StudentDashboard: React.FC = () => {
   // Auto-Issue Certificates State
   const [autoIssuingCerts, setAutoIssuingCerts] = useState(false);
   const [certIssuedSummary, setCertIssuedSummary] = useState<any | null>(null);
+  const [showGlimpseStudio, setShowGlimpseStudio] = useState(false);
 
   // Propose Event Form
   const [propTitle, setPropTitle] = useState('');
@@ -113,12 +125,13 @@ export const StudentDashboard: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      const [regsRes, eventsRes, badgesRes, certsRes, notifsRes] = await Promise.all([
+      const [regsRes, eventsRes, badgesRes, certsRes, notifsRes, journeyRes] = await Promise.all([
         api.getMyRegistrations().catch(() => ({ registrations: [] })),
         api.getEvents({ status: 'upcoming' }).catch(() => ({ events: [] })),
         api.getMyBadges().catch(() => ({ badges: [] })),
         api.getMyCertificates().catch(() => ({ certificates: [] })),
         api.getNotifications().catch(() => ({ notifications: [] })),
+        api.getScholarJourney().catch(() => null),
       ]);
 
       setRegistrations(regsRes.registrations || []);
@@ -127,6 +140,7 @@ export const StudentDashboard: React.FC = () => {
       setBadges(badgesRes.badges || []);
       setCertificates(certsRes.certificates || []);
       setNotifications(notifsRes.notifications || []);
+      setJourneyData(journeyRes);
 
       // Check proposals and coordinated events
       if (user) {
@@ -435,6 +449,7 @@ export const StudentDashboard: React.FC = () => {
       {/* Student Nav Tabs */}
       <div className="flex flex-wrap gap-2 sm:gap-4 border-b editorial-rule pb-3 mb-8 text-xs font-mono uppercase tracking-wider">
         {[
+          { key: 'journey', label: 'My CSE Journey', count: (journeyData?.stats?.total_events_attended || 0) + (journeyData?.stats?.total_articles_published || 0) },
           { key: 'passes', label: 'My Event Passes', count: registrations.length },
           { key: 'badges', label: 'Rewarding Badges', count: badges.length },
           { key: 'certificates', label: 'Verifiable Certificates', count: certificates.length },
@@ -464,6 +479,448 @@ export const StudentDashboard: React.FC = () => {
           </button>
         ))}
       </div>
+
+      {/* Tab: MY CSE JOURNEY (8-Semester Degree Milestones & Co-Curricular Activity) */}
+      {activeTab === 'journey' && (
+        <div className="space-y-12 animate-fadeIn">
+          {/* 1. Academic Progression & Degree Milestone Bar */}
+          <div className="p-8 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 dark:border-cream/15 space-y-6">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b editorial-rule pb-5">
+              <div>
+                <div className="flex items-center gap-2 text-[10px] font-mono text-olive dark:text-sage font-bold uppercase tracking-editorial">
+                  <GraduationCap className="w-4 h-4" />
+                  <span>JNNCE Computer Science &amp; Engineering Degree Journey</span>
+                </div>
+                <h2 className="font-serif text-3xl font-bold text-charcoal dark:text-cream mt-1">
+                  8-Semester Academic &amp; Co-Curricular Roadmap
+                </h2>
+                <p className="text-xs font-mono text-charcoal-subtle dark:text-cream-subtle mt-1">
+                  Tracking your complete 4-year technical scholarship, attendance milestones, badges, credentials, and capstone publications.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-4 bg-canvas dark:bg-obsidian border border-charcoal/15 dark:border-cream/15 px-4 py-3 text-right">
+                <div>
+                  <div className="text-[10px] font-mono uppercase tracking-widest text-charcoal-subtle dark:text-cream-subtle">
+                    Current Standing
+                  </div>
+                  <div className="font-serif font-black text-xl text-olive dark:text-sage">
+                    Semester {journeyData?.stats?.current_semester || user?.semester || 6} (Sec {journeyData?.stats?.current_section || user?.section || 'A'})
+                  </div>
+                </div>
+                <div className="h-8 w-px bg-charcoal/20 dark:bg-cream/20"></div>
+                <div>
+                  <div className="text-[10px] font-mono uppercase tracking-widest text-charcoal-subtle dark:text-cream-subtle">
+                    Degree Completion
+                  </div>
+                  <div className="font-mono font-bold text-xl text-charcoal dark:text-cream">
+                    {journeyData?.stats?.completion_percentage || 75}%
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Geometric Progress Bar */}
+            <div className="space-y-2">
+              <div className="flex justify-between text-[11px] font-mono text-charcoal-subtle dark:text-cream-subtle">
+                <span>Year 1 (Sem 1-2)</span>
+                <span>Year 2 (Sem 3-4)</span>
+                <span>Year 3 (Sem 5-6)</span>
+                <span>Year 4 (Sem 7-8 Capstone)</span>
+              </div>
+              <div className="w-full h-3 bg-canvas dark:bg-obsidian border border-charcoal/20 dark:border-cream/20 overflow-hidden relative">
+                <div
+                  className="h-full bg-olive dark:bg-sage transition-all duration-700"
+                  style={{ width: `${journeyData?.stats?.completion_percentage || 75}%` }}
+                ></div>
+              </div>
+            </div>
+
+            {/* 6 Core Milestones Metric Badges */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 pt-2">
+              <div className="p-4 bg-canvas dark:bg-obsidian border border-charcoal/15 dark:border-cream/15 text-center">
+                <CheckCircle2 className="w-5 h-5 text-olive dark:text-sage mx-auto mb-1" />
+                <div className="font-serif font-black text-2xl text-charcoal dark:text-cream">
+                  {journeyData?.stats?.total_events_attended || 0}
+                </div>
+                <div className="text-[10px] font-mono uppercase tracking-wider text-charcoal-subtle dark:text-cream-subtle mt-0.5">
+                  Verified Events
+                </div>
+              </div>
+
+              <div className="p-4 bg-canvas dark:bg-obsidian border border-charcoal/15 dark:border-cream/15 text-center">
+                <Award className="w-5 h-5 text-olive dark:text-sage mx-auto mb-1" />
+                <div className="font-serif font-black text-2xl text-olive dark:text-sage">
+                  {journeyData?.stats?.total_badges || badges.length}
+                </div>
+                <div className="text-[10px] font-mono uppercase tracking-wider text-charcoal-subtle dark:text-cream-subtle mt-0.5">
+                  Badges Earned
+                </div>
+              </div>
+
+              <div className="p-4 bg-canvas dark:bg-obsidian border border-charcoal/15 dark:border-cream/15 text-center">
+                <ShieldCheck className="w-5 h-5 text-olive dark:text-sage mx-auto mb-1" />
+                <div className="font-serif font-black text-2xl text-charcoal dark:text-cream">
+                  {journeyData?.stats?.total_certificates || certificates.length}
+                </div>
+                <div className="text-[10px] font-mono uppercase tracking-wider text-charcoal-subtle dark:text-cream-subtle mt-0.5">
+                  Certificates
+                </div>
+              </div>
+
+              <div className="p-4 bg-canvas dark:bg-obsidian border border-charcoal/15 dark:border-cream/15 text-center">
+                <BookOpen className="w-5 h-5 text-olive dark:text-sage mx-auto mb-1" />
+                <div className="font-serif font-black text-2xl text-charcoal dark:text-cream">
+                  {journeyData?.stats?.total_articles_published || 0}
+                </div>
+                <div className="text-[10px] font-mono uppercase tracking-wider text-charcoal-subtle dark:text-cream-subtle mt-0.5">
+                  COSMOBIT Articles
+                </div>
+              </div>
+
+              <div className="p-4 bg-canvas dark:bg-obsidian border border-charcoal/15 dark:border-cream/15 text-center">
+                <Users className="w-5 h-5 text-olive dark:text-sage mx-auto mb-1" />
+                <div className="font-serif font-black text-2xl text-charcoal dark:text-cream">
+                  {journeyData?.stats?.total_events_organised || delegatedEvents.length}
+                </div>
+                <div className="text-[10px] font-mono uppercase tracking-wider text-charcoal-subtle dark:text-cream-subtle mt-0.5">
+                  Events Led
+                </div>
+              </div>
+
+              <div className="p-4 bg-canvas dark:bg-obsidian border border-charcoal/15 dark:border-cream/15 text-center">
+                <Trophy className="w-5 h-5 text-olive dark:text-sage mx-auto mb-1" />
+                <div className="font-serif font-black text-2xl text-charcoal dark:text-cream">
+                  {journeyData?.stats?.total_achievements || 0}
+                </div>
+                <div className="text-[10px] font-mono uppercase tracking-wider text-charcoal-subtle dark:text-cream-subtle mt-0.5">
+                  Honors Archived
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* 2. Interactive 8-Semester Degree Progression Grid */}
+          <div className="space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b editorial-rule pb-3">
+              <div>
+                <h3 className="font-serif font-bold text-2xl text-charcoal dark:text-cream">
+                  Degree Progression Matrix (Semesters 1 to 8)
+                </h3>
+                <p className="text-xs font-mono text-charcoal-subtle dark:text-cream-subtle mt-0.5">
+                  Select any semester to filter your activity timeline, faculty-verified event participation, and milestone credentials.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setSelectedJourneySem('all')}
+                  className={`px-3 py-1 text-xs font-mono uppercase tracking-wider transition border ${
+                    selectedJourneySem === 'all'
+                      ? 'bg-olive text-canvas dark:bg-sage dark:text-obsidian font-bold border-transparent'
+                      : 'border-charcoal/20 dark:border-cream/20 text-charcoal dark:text-cream'
+                  }`}
+                >
+                  All Semesters
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {(journeyData?.semesters || [1,2,3,4,5,6,7,8].map((s: number) => ({
+                semester: s,
+                academic_focus: `Semester ${s} Curriculum`,
+                status: s < 6 ? 'completed' : s === 6 ? 'active' : 'upcoming',
+                is_current: s === 6,
+                events_count: s === 6 ? registrations.length : 0
+              }))).map((sem: any) => {
+                const isSelected = selectedJourneySem === sem.semester;
+                return (
+                  <div
+                    key={sem.semester}
+                    onClick={() => setSelectedJourneySem(sem.semester === selectedJourneySem ? 'all' : sem.semester)}
+                    className={`p-5 bg-canvas-subtle dark:bg-obsidian-subtle border cursor-pointer transition-all flex flex-col justify-between space-y-4 ${
+                      sem.is_current
+                        ? 'border-2 border-olive dark:border-sage shadow-sm'
+                        : isSelected
+                        ? 'border-charcoal dark:border-cream'
+                        : 'border-charcoal/15 dark:border-cream/15 hover:border-charcoal/40'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="font-mono font-black text-sm text-charcoal dark:text-cream">
+                        SEM 0{sem.semester}
+                      </span>
+                      <span
+                        className={`px-2 py-0.5 text-[9px] font-mono font-bold uppercase tracking-wider border ${
+                          sem.status === 'completed'
+                            ? 'bg-emerald-950/20 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
+                            : sem.status === 'active'
+                            ? 'bg-olive text-canvas dark:bg-sage dark:text-obsidian font-bold'
+                            : 'bg-canvas dark:bg-obsidian text-charcoal/50 dark:text-cream/50 border-charcoal/15'
+                        }`}
+                      >
+                        {sem.status === 'completed' ? '✓ Completed' : sem.status === 'active' ? '★ Active Cohort' : 'Upcoming'}
+                      </span>
+                    </div>
+
+                    <div>
+                      <h4 className="font-serif font-bold text-sm text-charcoal dark:text-cream leading-snug">
+                        {sem.academic_focus}
+                      </h4>
+                      <p className="text-[11px] font-mono text-charcoal-subtle dark:text-cream-subtle mt-1">
+                        {sem.events_count || 0} co-curricular activities recorded
+                      </p>
+                    </div>
+
+                    <div className="pt-2 border-t editorial-rule flex items-center justify-between text-[10px] font-mono text-olive dark:text-sage font-bold">
+                      <span>{isSelected ? 'Viewing Timeline' : 'Click to Filter'}</span>
+                      <ArrowRight className="w-3 h-3" />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* 3. Scholar Identity & Technical Bio */}
+          <div className="p-8 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 dark:border-cream/15 flex flex-col md:flex-row items-start justify-between gap-6">
+            <div className="space-y-3 flex-1">
+              <div className="flex items-center gap-2 text-[10px] font-mono uppercase tracking-editorial text-olive dark:text-sage font-bold">
+                <Compass className="w-3.5 h-3.5" />
+                <span>Verified Scholar Bio &amp; Technical Specialization</span>
+              </div>
+              <h3 className="font-serif text-2xl font-bold text-charcoal dark:text-cream">
+                {user?.full_name} ({user?.usn || '4JN23CS001'})
+              </h3>
+              <p className="font-sans text-xs text-charcoal-muted dark:text-cream-muted leading-relaxed max-w-3xl">
+                {user?.bio || 'Computer Science and Engineering scholar at JNNCE. Engaged in co-curricular hackathons, technical workshops, and COSMOS forum initiatives.'}
+              </p>
+              <div className="flex flex-wrap items-center gap-4 text-xs font-mono text-charcoal-subtle dark:text-cream-subtle pt-2">
+                <span>Semester {user?.semester || 6} • Section {user?.section || 'A'}</span>
+                <span>•</span>
+                <span>{user?.email}</span>
+                {user?.phone && (
+                  <>
+                    <span>•</span>
+                    <span>{user?.phone}</span>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <button
+              onClick={() => {
+                setProfilePhone(user?.phone || '');
+                setProfileBio(user?.bio || '');
+                setShowProfileModal(true);
+              }}
+              className="btn-editorial-solid text-xs py-2 px-4 flex items-center gap-1.5 shrink-0"
+            >
+              <Edit2 className="w-3.5 h-3.5" />
+              <span>Update Bio &amp; Contact</span>
+            </button>
+          </div>
+
+          {/* 4. COSMOBIT Periodical Articles Published by this Scholar */}
+          <div className="space-y-6">
+            <div className="border-b editorial-rule pb-3">
+              <div className="flex items-center gap-2 text-[10px] font-mono text-olive dark:text-sage font-bold uppercase tracking-editorial">
+                <BookOpen className="w-3.5 h-3.5" />
+                <span>Scholar Periodical Publications</span>
+              </div>
+              <h3 className="font-serif text-2xl font-bold text-charcoal dark:text-cream mt-1">
+                Published Articles in COSMOBIT Magazine
+              </h3>
+              <p className="text-xs font-mono text-charcoal-subtle dark:text-cream-subtle mt-0.5">
+                Technical research essays, student capstones, and creative essays featured in published editions of COSMOBIT.
+              </p>
+            </div>
+
+            {(!journeyData?.articles || journeyData.articles.length === 0) ? (
+              <div className="p-8 border border-dashed editorial-rule text-center space-y-2 bg-canvas-subtle/40 dark:bg-obsidian-subtle/40">
+                <BookOpen className="w-6 h-6 text-olive dark:text-sage mx-auto" />
+                <h4 className="font-serif font-bold text-base text-charcoal dark:text-cream">
+                  No Magazine Articles Credited Yet
+                </h4>
+                <p className="text-xs font-mono text-charcoal-subtle dark:text-cream-subtle max-w-md mx-auto">
+                  Submit technical papers, AI workshop experiences, or creative engineering essays to the COSMOBIT editorial board to have your scholarship archived in the periodical.
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {journeyData.articles.map((art: any) => (
+                  <div
+                    key={art.id}
+                    className="p-6 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 dark:border-cream/15 flex flex-col justify-between space-y-4"
+                  >
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between text-[10px] font-mono">
+                        <span className="text-olive dark:text-sage font-bold uppercase tracking-wider">
+                          COSMOBIT Vol. {art.volume} Iss. {art.issue_number}
+                        </span>
+                        <span className="text-charcoal-subtle dark:text-cream-subtle">
+                          {art.category}
+                        </span>
+                      </div>
+
+                      <h4 className="font-serif font-bold text-lg text-charcoal dark:text-cream leading-snug">
+                        {art.title}
+                      </h4>
+
+                      <p className="font-sans text-xs text-charcoal-muted dark:text-cream-muted line-clamp-3 leading-relaxed">
+                        {art.excerpt}
+                      </p>
+                    </div>
+
+                    <div className="pt-3 border-t editorial-rule flex items-center justify-between gap-3">
+                      <Link
+                        to={`/magazines/${art.issue_id || 'issue-5'}`}
+                        className="btn-editorial-solid text-[10px] py-1.5 px-3 flex items-center gap-1.5 flex-1 justify-center"
+                      >
+                        <BookOpen className="w-3 h-3" />
+                        <span>Read in Magazine</span>
+                      </Link>
+                      {art.magazine_gdrive_url && (
+                        <a
+                          href={art.magazine_gdrive_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="btn-editorial-outline text-[10px] py-1.5 px-2 flex items-center gap-1"
+                          title="Open Original on Google Drive"
+                        >
+                          <ExternalLink className="w-3 h-3" />
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* 5. Departmental Honors & Notable Achievements */}
+          {journeyData?.achievements && journeyData.achievements.length > 0 && (
+            <div className="space-y-4">
+              <div className="border-b editorial-rule pb-3">
+                <div className="flex items-center gap-2 text-[10px] font-mono text-olive dark:text-sage font-bold uppercase tracking-editorial">
+                  <Trophy className="w-3.5 h-3.5" />
+                  <span>Public Recognition Wall</span>
+                </div>
+                <h3 className="font-serif text-2xl font-bold text-charcoal dark:text-cream mt-1">
+                  Departmental Honors &amp; Certifications
+                </h3>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {journeyData.achievements.map((ach: any) => (
+                  <div
+                    key={ach.id}
+                    className="p-5 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 dark:border-cream/15 flex items-start gap-4"
+                  >
+                    <div className="p-2.5 bg-olive/10 dark:bg-sage/10 text-olive dark:text-sage shrink-0 border border-olive/30">
+                      <Trophy className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <span className="text-[10px] font-mono uppercase tracking-wider text-olive dark:text-sage font-bold">
+                        {ach.category} • {ach.academic_year}
+                      </span>
+                      <h4 className="font-serif font-bold text-base text-charcoal dark:text-cream">
+                        {ach.title}
+                      </h4>
+                      <p className="text-xs font-sans text-charcoal-muted dark:text-cream-muted mt-1 leading-relaxed">
+                        {ach.description}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* 6. Co-Curricular Activity & Milestone Stream */}
+          <div className="space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b editorial-rule pb-3">
+              <div>
+                <h3 className="font-serif font-bold text-2xl text-charcoal dark:text-cream">
+                  Co-Curricular Event Participation &amp; Attendance
+                </h3>
+                <p className="text-xs font-mono text-charcoal-subtle dark:text-cream-subtle mt-0.5">
+                  Chronological record of events registered, attended, and verified by COSMOS faculty coordinators.
+                </p>
+              </div>
+
+              {selectedJourneySem !== 'all' && (
+                <span className="text-xs font-mono font-bold text-olive dark:text-sage">
+                  Filtered by Semester {selectedJourneySem}
+                </span>
+              )}
+            </div>
+
+            {registrations.filter((r) => selectedJourneySem === 'all' || Number(r.semester) === selectedJourneySem).length === 0 ? (
+              <div className="p-8 border border-dashed editorial-rule text-center text-xs font-mono text-charcoal-subtle dark:text-cream-subtle bg-canvas-subtle/30">
+                No events recorded for this semester filter. Use 1-Click Registration in "My Event Passes" to enroll in upcoming hackathons and symposiums.
+              </div>
+            ) : (
+              <div className="border border-charcoal/15 dark:border-cream/15 overflow-x-auto bg-canvas-subtle dark:bg-obsidian-subtle">
+                <table className="w-full text-left text-xs font-mono text-charcoal dark:text-cream">
+                  <thead className="bg-canvas dark:bg-obsidian border-b editorial-rule text-[10px] uppercase font-bold text-charcoal-subtle dark:text-cream-subtle">
+                    <tr>
+                      <th className="p-4">Event Title</th>
+                      <th className="p-4">Semester</th>
+                      <th className="p-4">Date &amp; Venue</th>
+                      <th className="p-4">Faculty Attendance</th>
+                      <th className="p-4">Registration Ref</th>
+                      <th className="p-4 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y editorial-rule">
+                    {registrations
+                      .filter((r) => selectedJourneySem === 'all' || Number(r.semester) === selectedJourneySem)
+                      .map((reg) => (
+                        <tr key={reg.id} className="hover:bg-charcoal/5 dark:hover:bg-cream/5">
+                          <td className="p-4">
+                            <span className="font-serif font-bold text-sm block">{reg.event_title || 'COSMOS Event'}</span>
+                            <span className="text-[10px] text-olive dark:text-sage uppercase font-bold">{reg.event_category}</span>
+                          </td>
+                          <td className="p-4 font-bold">Sem {reg.semester}</td>
+                          <td className="p-4 text-charcoal-subtle dark:text-cream-subtle">
+                            <div>{reg.event_date ? new Date(reg.event_date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}</div>
+                            <div className="text-[10px]">{reg.event_venue || 'CSE Dept'}</div>
+                          </td>
+                          <td className="p-4">
+                            {reg.attended === 1 ? (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[9px] font-bold uppercase bg-emerald-950/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
+                                <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                                <span>Verified Attended</span>
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[9px] font-bold uppercase bg-canvas dark:bg-obsidian text-charcoal/60 dark:text-cream/60 border border-charcoal/15">
+                                <Clock className="w-3 h-3" />
+                                <span>Registered</span>
+                              </span>
+                            )}
+                          </td>
+                          <td className="p-4 font-mono font-bold text-charcoal dark:text-cream">
+                            {reg.registration_ref}
+                          </td>
+                          <td className="p-4 text-right">
+                            <button
+                              onClick={() => setActiveTab('passes')}
+                              className="px-2.5 py-1 text-[10px] uppercase border border-charcoal/20 hover:bg-charcoal/10 transition"
+                            >
+                              View Pass
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Tab 1: Passes & 1-Click Registration */}
       {activeTab === 'passes' && (
@@ -1066,6 +1523,15 @@ export const StudentDashboard: React.FC = () => {
                   >
                     <FileText className="w-3.5 h-3.5 text-olive dark:text-sage" />
                     <span>Post-Event Report</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setShowGlimpseStudio(true)}
+                    className="btn-editorial-outline text-xs py-1.5 px-3 flex items-center gap-1.5 border-olive dark:border-sage text-olive dark:text-sage font-bold"
+                  >
+                    <Camera className="w-3.5 h-3.5" />
+                    <span>Glimpse Studio</span>
                   </button>
 
                   <button
@@ -1693,6 +2159,22 @@ export const StudentDashboard: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* MODAL 6: RETROSPECTIVE GLIMPSE & PHOTO STUDIO */}
+      {showGlimpseStudio && (() => {
+        const currentEvt = delegatedEvents.find((e) => e.id === selectedDelegatedEventId);
+        if (!currentEvt) return null;
+        return (
+          <EventGlimpseStudioModal
+            event={currentEvt}
+            isOpen={showGlimpseStudio}
+            onClose={() => setShowGlimpseStudio(false)}
+            onSuccess={async () => {
+              await loadStudentData();
+            }}
+          />
+        );
+      })()}
 
       {/* MODAL 5: SUBMIT UTR FOR REGISTERED PASS */}
       <RegisterModal

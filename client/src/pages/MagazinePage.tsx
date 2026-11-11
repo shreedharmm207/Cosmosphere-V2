@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { api } from '../services/api';
 import { MagazineIssue } from '../types';
 import { PDFViewerModal } from '../components/common/PDFViewerModal';
-import { BookOpen, Download, Calendar, ArrowRight } from 'lucide-react';
+import { BookOpen, Download, Calendar, ArrowRight, ExternalLink } from 'lucide-react';
 
 export const MagazinePage: React.FC = () => {
   const navigate = useNavigate();
@@ -143,21 +143,34 @@ export const MagazinePage: React.FC = () => {
                   </p>
                 </div>
 
-                <div className="pt-4 border-t editorial-rule flex items-center justify-between gap-3">
-                  <button
-                    onClick={() => navigate(`/magazines/${issue.id}`)}
-                    className="btn-editorial-solid flex-1"
-                  >
-                    <BookOpen className="w-3.5 h-3.5" />
-                    <span>Read Issue</span>
-                  </button>
-                  <button
-                    onClick={() => setSelectedIssue(issue)}
-                    className="btn-editorial-outline px-3"
-                    title="Quick Preview & Download"
-                  >
-                    <Download className="w-4 h-4" />
-                  </button>
+                <div className="pt-4 border-t editorial-rule flex flex-col gap-2">
+                  <div className="flex items-center justify-between gap-3">
+                    <button
+                      onClick={() => navigate(`/magazines/${issue.id}`)}
+                      className="btn-editorial-solid flex-1"
+                    >
+                      <BookOpen className="w-3.5 h-3.5" />
+                      <span>Read Issue</span>
+                    </button>
+                    <button
+                      onClick={() => setSelectedIssue(issue)}
+                      className="btn-editorial-outline px-3"
+                      title="Quick Preview & Download"
+                    >
+                      <Download className="w-4 h-4" />
+                    </button>
+                  </div>
+                  {issue.gdrive_url && (
+                    <a
+                      href={issue.gdrive_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="w-full text-center py-1.5 px-3 border border-olive/30 dark:border-sage/30 hover:bg-olive/10 text-[10px] font-mono uppercase tracking-wider text-olive dark:text-sage flex items-center justify-center gap-1.5 transition"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" />
+                      <span>Read on Google Drive ↗</span>
+                    </a>
+                  )}
                 </div>
               </div>
             </div>

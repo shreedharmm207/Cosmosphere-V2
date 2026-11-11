@@ -106,8 +106,10 @@ authRouter.post('/login', async (c) => {
     const user = db.prepare(`
       SELECT id, email, password_hash, full_name, usn, department, semester, section, phone, bio, avatar_url, is_active, is_first_login_completed
       FROM users 
-      WHERE LOWER(email) = LOWER(?) OR UPPER(usn) = UPPER(?)
-    `).get(identifier, identifier) as any;
+      WHERE LOWER(email) = LOWER(?) 
+         OR UPPER(usn) = UPPER(?)
+         OR (LOWER(?) IN ('hodcse@jnnce.ac.in', 'hod.cse@jnnce.ac.in', 'jaleshkumar@jnnce.ac.in', 'admin@jnnce.ac.in') AND LOWER(email) = 'hodcse@jnnce.ac.in')
+    `).get(identifier, identifier, identifier) as any;
 
     if (!user || !user.password_hash) {
       // Check if it's a student who has not completed first login setup yet
@@ -454,6 +456,145 @@ authRouter.patch('/profile', requireAuth(), async (c) => {
     });
   } catch (err: any) {
     return c.json({ error: 'Profile update failed', message: err.message }, 500);
+  }
+});
+
+// 2G. SCHOLAR JOURNEY & 8-SEMESTER DEGREE PROGRESSION
+authRouter.get('/journey', requireAuth(), async (c) => {
+  try {
+    const actor = c.get('user')!;
+    const requestedUserId = c.req.query('user_id');
+    const db = getDb();
+
+    // If coordinator or admin, can view any student's journey; students view their own
+    const isPrivileged = actor.roles.some((r: string) => ['admin', 'super_admin', 'faculty_coordinator', 'faculty'].includes(r));
+    const targetUserId = (isPrivileged && requestedUserId) ? requestedUserId : actor.id;
+
+    const student = db.prepare(`
+      SELECT id, email, full_name, usn, department, semester, section, phone, bio, avatar_url, created_at
+      FROM users WHERE id = ?
+    `).get(targetUserId) as any;
+
+    if (!student) {
+      return c.json({ error: 'Student not found.' }, 404);
+    }
+
+    const curSem = Number(student.semester) || 1;
+    const usn = student.usn || '';
+    const fullName = student.full_name || '';
+
+    // 1. Fetch all registrations with attendance status
+    const registrations = db.prepare(`
+      SELECT r.id, r.registration_ref, r.event_id, r.semester, r.status, r.attended, r.attended_at, r.created_at,
+             e.title as event_title, e.category as event_category, e.start_time as event_date, e.venue as event_venue
+      FROM event_registrations r
+      JOIN events e ON r.event_id = e.id
+      WHERE r.user_id = ? OR UPPER(r.usn) = UPPER(?)
+      ORDER BY e.start_time ASC
+    `).all(student.id, usn) as any[];
+
+    // 2. Fetch badges awarded
+    const badges = db.prepare(`
+      SELECT b.id, b.code, b.title, b.description, b.icon, b.category, ub.awarded_at, ub.event_id,
+             e.title as event_title
+      FROM user_badges ub
+      JOIN badges b ON ub.badge_id = b.id
+      LEFT JOIN events e ON ub.event_id = e.id
+      WHERE ub.user_id = ?
+      ORDER BY ub.awarded_at ASC
+    `).all(student.id) as any[];
+
+    // 3. Fetch certificates earned
+    const certificates = db.prepare(`
+      SELECT c.id, c.certificate_ref, c.type, c.title, c.description, c.issued_at, c.event_id,
+             e.title as event_title
+      FROM certificates c
+      LEFT JOIN events e ON c.event_id = e.id
+      WHERE c.user_id = ? OR UPPER(c.recipient_usn) = UPPER(?)
+      ORDER BY c.issued_at ASC
+    `).all(student.id, usn) as any[];
+
+    // 4. Fetch magazine articles written by the student
+    const articles = db.prepare(`
+      SELECT a.id, a.issue_id, a.title, a.slug, a.excerpt, a.category, a.author_name, a.author_role,
+             a.cover_image_url, a.read_time_minutes, a.published_at,
+             mi.volume, mi.issue_number, mi.academic_year as magazine_academic_year, mi.gdrive_url as magazine_gdrive_url
+      FROM articles a
+      LEFT JOIN magazine_issues mi ON a.issue_id = mi.id
+      WHERE a.author_id = ? OR LOWER(a.author_name) = LOWER(?)
+      ORDER BY a.published_at DESC
+    `).all(student.id, fullName) as any[];
+
+    // 5. Fetch events coordinated / organized by the student
+    const eventsOrganised = db.prepare(`
+      SELECT ec.id, ec.role, ec.created_at, e.id as event_id, e.title as event_title, e.category as event_category,
+             e.start_time as event_date, e.status as event_status, e.post_event_report, e.report_status
+      FROM event_coordinators ec
+      JOIN events e ON ec.event_id = e.id
+      WHERE ec.user_id = ? OR UPPER(ec.usn) = UPPER(?)
+      ORDER BY e.start_time DESC
+    `).all(student.id, usn) as any[];
+
+    // 6. Fetch departmental achievements & honours (extracted from magazine or awarded)
+    const achievements = db.prepare(`
+      SELECT id, title, category, description, student_name, usn, academic_year, source_magazine_id, image_url, created_at
+      FROM achievements
+      WHERE UPPER(usn) = UPPER(?) OR LOWER(student_name) = LOWER(?)
+      ORDER BY created_at DESC
+    `).all(usn, fullName) as any[];
+
+    // 7. Structure 8-Semester Degree Progression Grid
+    const semesterNames: Record<number, string> = {
+      1: '1st Year Foundation & Problem Solving',
+      2: 'Data Structures & C++ Systems',
+      3: '2nd Year Core - Object Oriented & OS',
+      4: 'Design of Algorithms & DBMS',
+      5: '3rd Year Advanced - Networks & Software Engg',
+      6: 'Cloud Computing, AI & Web Technologies',
+      7: '4th Year Final - Deep Learning & Capstone Phase I',
+      8: 'Major Project, Capstone Publication & Valedictory',
+    };
+
+    const semesters = [];
+    for (let s = 1; s <= 8; s++) {
+      const status = s < curSem ? 'completed' : s === curSem ? 'active' : 'upcoming';
+      const semEvents = registrations.filter((r) => Number(r.semester) === s);
+      semesters.push({
+        semester: s,
+        academic_focus: semesterNames[s],
+        status,
+        is_current: s === curSem,
+        events_count: semEvents.length,
+        events: semEvents,
+      });
+    }
+
+    const attendedCount = registrations.filter((r) => r.attended === 1).length;
+
+    return c.json({
+      student,
+      stats: {
+        current_semester: curSem,
+        current_section: student.section || 'A',
+        completion_percentage: Math.min(100, Math.round((curSem / 8) * 100)),
+        total_events_attended: attendedCount,
+        total_events_registered: registrations.length,
+        total_badges: badges.length,
+        total_certificates: certificates.length,
+        total_articles_published: articles.length,
+        total_events_organised: eventsOrganised.length,
+        total_achievements: achievements.length,
+      },
+      semesters,
+      registrations,
+      badges,
+      certificates,
+      articles,
+      eventsOrganised,
+      achievements,
+    });
+  } catch (err: any) {
+    return c.json({ error: 'Failed to retrieve journey', message: err.message }, 500);
   }
 });
 

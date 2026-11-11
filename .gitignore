@@ -1,10 +1,14 @@
 # Dependencies
 node_modules/
 .pnpm-store/
+venv/
+.venv/
 
 # Production Builds
 dist/
 build/
+client/dist/
+server/dist/
 
 # Environment and Secrets
 .env
@@ -15,7 +19,11 @@ build/
 server/data/*.sqlite
 server/data/*.sqlite-wal
 server/data/*.sqlite-shm
+data/*.sqlite
+data/
 *.sqlite
+*.sqlite-wal
+*.sqlite-shm
 
 # Logs and Debug
 npm-debug.log*

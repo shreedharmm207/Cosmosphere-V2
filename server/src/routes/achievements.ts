@@ -45,7 +45,7 @@ const createAchievementSchema = z.object({
   description: z.string().min(10),
   student_name: z.string().min(2),
   usn: z.string().optional(),
-  academic_year: z.string().default('2025-2026'),
+  academic_year: z.string().default('2026-27'),
   source_magazine_id: z.string().nullable().optional(),
   source_event_id: z.string().nullable().optional(),
   image_url: z.string().optional(),

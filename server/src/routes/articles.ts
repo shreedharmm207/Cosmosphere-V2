@@ -34,33 +34,43 @@ articlesRouter.get('/', async (c) => {
 
   const canSeeDrafts = user && (user.roles.includes('editor') || user.roles.includes('super_admin') || user.roles.includes('admin') || user.roles.includes('faculty_coordinator'));
 
-  let sql = 'SELECT * FROM articles WHERE 1=1';
+  let sql = `
+    SELECT 
+      articles.*,
+      magazine_issues.title as issue_title,
+      magazine_issues.volume as issue_volume,
+      magazine_issues.issue_number as issue_number,
+      magazine_issues.academic_year as issue_academic_year
+    FROM articles
+    LEFT JOIN magazine_issues ON articles.issue_id = magazine_issues.id
+    WHERE 1=1
+  `;
   const params: any[] = [];
 
   if (!canSeeDrafts) {
-    sql += " AND status = 'published'";
+    sql += " AND articles.status = 'published'";
   } else if (statusParam) {
-    sql += ' AND status = ?';
+    sql += ' AND articles.status = ?';
     params.push(statusParam);
   }
 
   if (category) {
-    sql += ' AND category = ?';
+    sql += ' AND articles.category = ?';
     params.push(category);
   }
 
   if (issueId) {
-    sql += ' AND issue_id = ?';
+    sql += ' AND articles.issue_id = ?';
     params.push(issueId);
   }
 
   if (search) {
-    sql += ' AND (title LIKE ? OR excerpt LIKE ? OR author_name LIKE ?)';
+    sql += ' AND (articles.title LIKE ? OR articles.excerpt LIKE ? OR articles.content LIKE ? OR articles.author_name LIKE ?)';
     const term = `%${search}%`;
-    params.push(term, term, term);
+    params.push(term, term, term, term);
   }
 
-  sql += ' ORDER BY published_at DESC, created_at DESC';
+  sql += ' ORDER BY articles.published_at DESC, articles.created_at DESC';
 
   const rows = db.prepare(sql).all(...params) as any[];
 

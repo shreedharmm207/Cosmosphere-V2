@@ -788,26 +788,26 @@ export function seedDatabase(db?: DatabaseSync): void {
   `);
 
   insertIssueStmt.run(
-    'iss_cosmobit_issue5_may2026', 5, 1, 'COSMOBIT ISSUE-5, MAY- 2026', '2025-2026',
+    'iss_cosmobit_issue5_may2026', 5, 1, 'COSMOBIT ISSUE-5, MAY- 2026', '2026-27',
     'Artificial Super Intelligence, Agentic Ecosystems & Holistic Engineering Education',
     'It is very easy to defeat someone, but it is very hard to win someone - APJ Abdul Kalam. Engineering examinations are not merely a process of evaluation but a crucial stage in shaping the technical knowledge, discipline, and problem-solving abilities of students. Across many institutions, May represents the culmination of an academic journey through semester-end examinations, project evaluations, and career preparations. It is celebrated for commitment and sincere effort. - Dr. Jalesh Kumar, HoD, CSE',
-    'https://images.unsplash.com/photo-1518770660439-4636190af475?q=80&w=1200',
+    '/magazines/vol5_iss5_may2026/cover.svg',
     '/assets/cosmobit-edition.pdf', 3824000, 48, 'published', '2026-05-15T00:00:00.000Z', 'usr_fac_10096'
   );
 
   insertIssueStmt.run(
-    'iss_vol12_iss1', 12, 1, 'COSMOBIT Vol 12 Issue 1', '2025-2026',
+    'iss_vol12_iss1', 12, 1, 'COSMOBIT Vol 12 Issue 1', '2026-27',
     'Foundational AI Architectures',
     'A landmark edition celebrating cutting-edge computing advances.',
-    'https://images.unsplash.com/photo-1518770660439-4636190af475?q=80&w=1200',
+    '/magazines/vol5_iss1_jan2026/cover.svg',
     '/assets/cosmobit-edition.pdf', 3824000, 12, 'published', '2026-01-10T00:00:00.000Z', 'usr_fac_10096'
   );
 
   insertIssueStmt.run(
-    'iss_vol12_iss2_draft', 12, 2, 'COSMOBIT Vol 12 Issue 2 (Draft)', '2025-2026',
+    'iss_vol12_iss2_draft', 12, 2, 'COSMOBIT Vol 12 Issue 2 (Draft)', '2026-27',
     'Autonomous Agents & Quantum Realities',
     'Editorial in progress.',
-    'https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?q=80&w=1200',
+    '/magazines/vol5_iss2_feb2026/cover.svg',
     '/assets/cosmobit-edition.pdf', 3824000, 0, 'draft', null, 'usr_fac_10096'
   );
 
@@ -838,7 +838,7 @@ When human intelligence meets artificial intelligence, the results are extraordi
       author_id: 'usr_std_anuradha',
       author_name: 'Ms. Anuradha K M',
       author_role: '4th Sem CSE, Section A',
-      cover_image_url: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?q=80&w=1000',
+      cover_image_url: '/magazines/articles/photo_humans_ai.jpg',
       read_time_minutes: 4,
     },
     {
@@ -861,7 +861,7 @@ Using GitHub Copilot and the prompting techniques taught in the workshop, I succ
       author_id: 'usr_std_bharath',
       author_name: 'Mr. Bharath S',
       author_role: '6th Sem CSE, Section A',
-      cover_image_url: 'https://images.unsplash.com/photo-1555066931-4365d14bab8c?q=80&w=1000',
+      cover_image_url: '/magazines/articles/photo_copilot_mcp.jpg',
       read_time_minutes: 5,
     },
     {
@@ -884,7 +884,7 @@ Challenges including algorithmic bias, data privacy, and workplace transitions r
       author_id: 'usr_std_adarsh',
       author_name: 'Mr. Adarsh G Shet',
       author_role: 'Student Editor, 6th Sem A',
-      cover_image_url: 'https://images.unsplash.com/photo-1677442136019-21780efad99a?q=80&w=1000',
+      cover_image_url: '/magazines/articles/photo_ai_agents.jpg',
       read_time_minutes: 6,
     },
     {
@@ -907,7 +907,7 @@ Standard Linux networking stacks add 1 to 10 microseconds. Firms use DPDK, RDMA,
       author_id: 'usr_std_ashoka',
       author_name: 'Mr. Ashoka Bhat',
       author_role: '6th Sem CSE, Section A',
-      cover_image_url: 'https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?q=80&w=1000',
+      cover_image_url: '/magazines/articles/photo_hft_cloud.jpg',
       read_time_minutes: 7,
     },
     {
@@ -925,7 +925,7 @@ Applications include secure communication, digital watermarking, copyright prote
       author_id: 'usr_std_nithyashree',
       author_name: 'Ms. Nithyashree D N',
       author_role: '4th Sem CSE, Section B',
-      cover_image_url: 'https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?q=80&w=1000',
+      cover_image_url: '/magazines/articles/photo_steganography.jpg',
       read_time_minutes: 5,
     },
     {
@@ -943,7 +943,7 @@ In the race to stay connected with the world, let us never lose connection with 
       author_id: 'usr_std_akshata',
       author_name: 'Ms. Akshata. T. Rathod',
       author_role: '8th Sem CSE, Section A',
-      cover_image_url: 'https://images.unsplash.com/photo-1506126613408-eca07ce68773?q=80&w=1000',
+      cover_image_url: '/magazines/articles/photo_mental_health.jpg',
       read_time_minutes: 5,
     },
     {
@@ -959,7 +959,7 @@ Sports stimulate blood circulation, increase oxygen supply to the brain, and rel
       author_id: 'usr_std_anirudh',
       author_name: 'Mr. D R Anirudh Gudigar',
       author_role: 'Student Editor, 6th Sem A',
-      cover_image_url: 'https://images.unsplash.com/photo-1461896836934-ffe607ba8211?q=80&w=1000',
+      cover_image_url: '/magazines/articles/photo_sports_mental.jpg',
       read_time_minutes: 5,
     },
     {
@@ -975,7 +975,7 @@ Emotional maturity is not "never crying," but understanding what your tears are 
       author_id: 'usr_std_nithyashree',
       author_name: 'Ms. Nithyashree D N',
       author_role: '4th Sem CSE, Section B',
-      cover_image_url: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?q=80&w=1000',
+      cover_image_url: '/magazines/articles/photo_why_humans_cry.jpg',
       read_time_minutes: 4,
     },
     {
@@ -991,7 +991,7 @@ Through years of patience, soil management, and continuous learning, his farm fl
       author_id: 'usr_fac_10081',
       author_name: 'Dr. Ganavi S M',
       author_role: 'Assoc. Professor, Dept. of CSE',
-      cover_image_url: 'https://images.unsplash.com/photo-1500937386664-56d1dfef3854?q=80&w=1000',
+      cover_image_url: '/magazines/articles/photo_farmers_journey.jpg',
       read_time_minutes: 6,
     },
     {
@@ -1007,7 +1007,7 @@ In software engineering, diagnostics, and education, AI accelerates ideation. Ra
       author_id: 'usr_hod_jaleshkumar',
       author_name: 'Ms. Spoorthi S R',
       author_role: 'Senior Software Engineer, Accenture (Batch 2019)',
-      cover_image_url: 'https://images.unsplash.com/photo-1534972195531-a756b1126f24?q=80&w=1000',
+      cover_image_url: '/magazines/articles/photo_generative_ai.jpg',
       read_time_minutes: 5,
       status: 'published',
     },
@@ -1022,7 +1022,7 @@ In software engineering, diagnostics, and education, AI accelerates ideation. Ra
       author_id: 'usr_fac_10096',
       author_name: 'Dr. Sankhya N Nayak',
       author_role: 'Editorial Board',
-      cover_image_url: 'https://images.unsplash.com/photo-1518770660439-4636190af475?q=80&w=1000',
+      cover_image_url: '/magazines/articles/photo_automotive_controllers.jpg',
       read_time_minutes: 3,
       status: 'draft',
     },
@@ -1245,7 +1245,7 @@ In software engineering, diagnostics, and education, AI accelerates ideation. Ra
   const achieveStmt = targetDb.prepare(`
     INSERT INTO achievements (
       id, title, category, description, student_name, usn, academic_year, source_magazine_id, source_event_id, status, approved_by
-    ) VALUES (?, ?, ?, ?, ?, ?, '2025-2026', 'iss_cosmobit_issue5_may2026', ?, 'approved', 'usr_hod_jaleshkumar')
+    ) VALUES (?, ?, ?, ?, ?, ?, '2026-27', 'iss_cosmobit_issue5_may2026', ?, 'approved', 'usr_hod_jaleshkumar')
   `);
 
   achieveStmt.run(

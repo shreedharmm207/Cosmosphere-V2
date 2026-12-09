@@ -19,7 +19,7 @@ const issueSchema = z.object({
   volume: z.number().int().positive(),
   issue_number: z.number().int().positive(),
   title: z.string().min(3),
-  academic_year: z.string().regex(/^\d{4}-\d{4}$/, 'Format must be YYYY-YYYY (e.g. 2025-2026)'),
+  academic_year: z.string().regex(/^\d{4}-(\d{2}|\d{4})$/, 'Format must be YYYY-YY or YYYY-YYYY (e.g. 2026-27 or 2026-2027)'),
   theme: z.string().optional(),
   editorial_note: z.string().optional(),
   cover_image_url: z.string().min(5),
@@ -78,7 +78,8 @@ function generateArticleCardSvg(title: string, category: string, author: string)
  * Deterministic OCR & Structure Extraction Pipeline for Magazine PDFs
  */
 export async function extractArticlesAndAchievementsFromPdf(issueId: string, pdfBuffer: Buffer, db: any) {
-  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  // @ts-ignore
+  const pdfjs: any = await import('pdfjs-dist/legacy/build/pdf.mjs');
   const uint8 = new Uint8Array(pdfBuffer);
   const doc = await pdfjs.getDocument({ data: uint8 }).promise;
 
@@ -591,7 +592,7 @@ issuesRouter.post('/ingest-gdrive', requireAuth(), requireRole('super_admin', 'a
 
     const vol = Number(volume) || 5;
     const iss = Number(issue_number) || 1;
-    const acadYear = academic_year || '2025-2026';
+    const acadYear = academic_year || '2026-27';
     const issueTitle = title || `COSMOBIT Vol. ${vol} Issue ${iss}`;
     const volSlug = `vol${vol}_iss${iss}`;
 

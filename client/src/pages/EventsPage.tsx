@@ -11,16 +11,24 @@ import {
   Clock,
   ArrowRight,
   Sparkles,
-  Trophy,
   CheckCircle2,
   Camera,
 } from 'lucide-react';
+
+const getEventImage = (evt: CosmosEvent): string | null => {
+  const slug = ((evt.slug || '') + ' ' + (evt.title || '')).toLowerCase();
+  if (slug.includes('valedictory')) return '/magazines/events/photo_valedictory.jpg';
+  if (slug.includes('farewell')) return '/magazines/events/photo_farewell.jpg';
+  if (slug.includes('chiac') || slug.includes('keynote') || slug.includes('outreach')) return '/magazines/events/photo_chiac_asi.jpg';
+  if (slug.includes('industrial') || slug.includes('visit') || slug.includes('alloy')) return '/magazines/events/photo_industrial_visit.jpg';
+  return null;
+};
 
 export const EventsPage: React.FC = () => {
   const [events, setEvents] = useState<CosmosEvent[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
-  const [timelineFilter, setTimelineFilter] = useState<'all' | 'upcoming' | 'completed'>('all');
+  const [timelineFilter, setTimelineFilter] = useState<'ongoing' | 'upcoming' | 'completed' | 'all'>('all');
   const [selectedEvent, setSelectedEvent] = useState<CosmosEvent | null>(null);
   const [glimpseEvent, setGlimpseEvent] = useState<CosmosEvent | null>(null);
 
@@ -46,129 +54,161 @@ export const EventsPage: React.FC = () => {
 
   const now = new Date();
 
-  // Filter by timeline: upcoming vs completed
+  const isOngoing = (evt: CosmosEvent) => {
+    const start = new Date(evt.start_time);
+    const end = new Date(evt.end_time);
+    return evt.status === 'ongoing' || (start <= now && end >= now && evt.status !== 'completed');
+  };
+
+  const isCompleted = (evt: CosmosEvent) => {
+    return evt.status === 'completed' || new Date(evt.end_time) < now;
+  };
+
+  const isUpcoming = (evt: CosmosEvent) => {
+    return !isCompleted(evt) && !isOngoing(evt);
+  };
+
+  const ongoingCount = events.filter(isOngoing).length;
+  const upcomingCount = events.filter(isUpcoming).length;
+  const completedCount = events.filter(isCompleted).length;
+
   const displayedEvents = events.filter((evt) => {
-    const isCompleted = evt.status === 'completed' || new Date(evt.end_time) < now;
-    if (timelineFilter === 'upcoming') return !isCompleted;
-    if (timelineFilter === 'completed') return isCompleted;
+    if (timelineFilter === 'ongoing') return isOngoing(evt);
+    if (timelineFilter === 'upcoming') return isUpcoming(evt);
+    if (timelineFilter === 'completed') return isCompleted(evt);
     return true;
   });
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-24 space-y-16 animate-fadeIn">
-      {/* Editorial Header */}
-      <div className="border-b editorial-rule pb-12 space-y-6">
-        <div className="flex items-center gap-3">
-          <span className="text-[10px] uppercase tracking-editorial font-mono font-bold text-olive dark:text-sage">
-            COSMOS Forum Assembly
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14 space-y-8 animate-fadeIn">
+      {/* Header with Clean Hairline Border */}
+      <div className="border-b border-charcoal/10 dark:border-cream/10 pb-6 space-y-4">
+        <div className="flex items-center gap-2">
+          <span className="text-[10px] uppercase tracking-widest font-mono font-bold text-olive dark:text-sage">
+            COSMOS Events &amp; Activities
           </span>
-          <span className="h-px w-12 bg-charcoal/20 dark:bg-cream/20"></span>
+          <span className="text-charcoal-subtle dark:text-cream-subtle">•</span>
           <span className="text-[10px] uppercase tracking-widest font-mono text-charcoal-subtle dark:text-cream-subtle">
-            Academic, Cultural & Athletic Chronicle
+            Academic Session 2026-27
           </span>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-end">
-          <div className="lg:col-span-8">
-            <h1 className="font-serif text-4xl sm:text-6xl lg:text-7xl font-black text-charcoal dark:text-cream tracking-tight leading-[1.05]">
-              Symposia, Showcases & Tournaments
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div>
+            <h1 className="text-2xl sm:text-3xl font-bold text-charcoal dark:text-cream tracking-tight">
+              Events &amp; Symposia
             </h1>
-          </div>
-          <div className="lg:col-span-4">
-            <p className="font-sans text-xs sm:text-sm text-charcoal-muted dark:text-cream-muted leading-relaxed font-normal">
-              Participate in 24-hour engineering hackathons, inter-section sports leagues, annual cultural fests, and research masterclasses convened by the COSMOS student-faculty board.
+            <p className="text-xs sm:text-sm text-charcoal-muted dark:text-cream-muted mt-1 max-w-xl">
+              Departmental hackathons, coding leagues, technical workshops, and collegiate competitions.
             </p>
           </div>
         </div>
 
-        {/* Filters Bar: Discipline & Timeline Toggle */}
-        <div className="pt-6 space-y-4">
-          {/* Timeline View Filter */}
+        {/* Colourful Simple Events Bar */}
+        <div className="pt-2 space-y-3">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[10px] uppercase tracking-widest font-mono font-bold text-charcoal-subtle dark:text-cream-subtle mr-2">
-              Assembly Horizon:
-            </span>
+            {/* Ongoing Tab: Vibrant Emerald */}
             <button
-              onClick={() => setTimelineFilter('all')}
-              className={`px-3 py-1.5 text-xs font-mono uppercase tracking-wider transition ${
-                timelineFilter === 'all'
-                  ? 'bg-charcoal text-canvas dark:bg-cream dark:text-obsidian font-bold'
-                  : 'bg-canvas-subtle dark:bg-obsidian-subtle text-charcoal-subtle dark:text-cream-subtle border border-charcoal/15 dark:border-cream/15'
+              onClick={() => setTimelineFilter('ongoing')}
+              className={`px-4 py-2 text-xs uppercase tracking-wider font-semibold transition-all flex items-center gap-2 border ${
+                timelineFilter === 'ongoing'
+                  ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                  : 'bg-canvas-subtle/70 dark:bg-obsidian-subtle/70 text-charcoal-muted dark:text-cream-muted border-charcoal/12 dark:border-cream/12 hover:border-emerald-500/50 hover:text-emerald-700 dark:hover:text-emerald-400'
               }`}
             >
-              All Assemblies ({events.length})
+              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+              <span>Ongoing ({ongoingCount})</span>
             </button>
+
+            {/* Upcoming Tab: Vibrant Royal Blue */}
             <button
               onClick={() => setTimelineFilter('upcoming')}
-              className={`px-3 py-1.5 text-xs font-mono uppercase tracking-wider transition flex items-center gap-1.5 ${
+              className={`px-4 py-2 text-xs uppercase tracking-wider font-semibold transition-all flex items-center gap-2 border ${
                 timelineFilter === 'upcoming'
-                  ? 'bg-olive text-canvas dark:bg-sage dark:text-obsidian font-bold'
-                  : 'bg-canvas-subtle dark:bg-obsidian-subtle text-charcoal-subtle dark:text-cream-subtle border border-charcoal/15 dark:border-cream/15'
+                  ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
+                  : 'bg-canvas-subtle/70 dark:bg-obsidian-subtle/70 text-charcoal-muted dark:text-cream-muted border-charcoal/12 dark:border-cream/12 hover:border-blue-500/50 hover:text-blue-600 dark:hover:text-blue-400'
               }`}
             >
               <Calendar className="w-3.5 h-3.5" />
-              <span>Upcoming Registrations ({events.filter((e) => e.status !== 'completed' && new Date(e.end_time) >= now).length})</span>
+              <span>Upcoming ({upcomingCount})</span>
             </button>
+
+            {/* Completed Tab: Vibrant Purple */}
             <button
               onClick={() => setTimelineFilter('completed')}
-              className={`px-3 py-1.5 text-xs font-mono uppercase tracking-wider transition flex items-center gap-1.5 ${
+              className={`px-4 py-2 text-xs uppercase tracking-wider font-semibold transition-all flex items-center gap-2 border ${
                 timelineFilter === 'completed'
-                  ? 'bg-olive text-canvas dark:bg-sage dark:text-obsidian font-bold'
-                  : 'bg-canvas-subtle dark:bg-obsidian-subtle text-charcoal-subtle dark:text-cream-subtle border border-charcoal/15 dark:border-cream/15'
+                  ? 'bg-purple-600 text-white border-purple-600 shadow-sm'
+                  : 'bg-canvas-subtle/70 dark:bg-obsidian-subtle/70 text-charcoal-muted dark:text-cream-muted border-charcoal/12 dark:border-cream/12 hover:border-purple-500/50 hover:text-purple-600 dark:hover:text-purple-400'
               }`}
             >
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>Past Retrospectives & Glimpses ({events.filter((e) => e.status === 'completed' || new Date(e.end_time) < now).length})</span>
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              <span>Completed ({completedCount})</span>
+            </button>
+
+            {/* All Tab */}
+            <button
+              onClick={() => setTimelineFilter('all')}
+              className={`px-4 py-2 text-xs uppercase tracking-wider font-semibold transition-all flex items-center gap-2 border ${
+                timelineFilter === 'all'
+                  ? 'bg-olive text-canvas dark:bg-sage dark:text-obsidian border-olive dark:border-sage shadow-sm'
+                  : 'bg-canvas-subtle/70 dark:bg-obsidian-subtle/70 text-charcoal-subtle dark:text-cream-subtle border-charcoal/12 dark:border-cream/12 hover:border-charcoal/30'
+              }`}
+            >
+              <span>All ({events.length})</span>
             </button>
           </div>
 
-          {/* Discipline Categories */}
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[10px] uppercase tracking-widest font-mono font-bold text-charcoal-subtle dark:text-cream-subtle mr-2">
-              Discipline:
+          {/* Category Bar: Beautiful subtle pills */}
+          <div className="flex flex-wrap items-center gap-1.5 pt-1">
+            <span className="text-[10px] uppercase tracking-wider font-mono font-bold text-charcoal-subtle dark:text-cream-subtle mr-1">
+              Category:
             </span>
-            {categories.map((cat) => (
-              <button
-                key={cat}
-                onClick={() => setSelectedCategory(cat)}
-                className={`px-3 py-1 text-xs font-mono uppercase tracking-wider transition ${
-                  selectedCategory === cat
-                    ? 'bg-olive text-canvas dark:bg-sage dark:text-obsidian font-bold'
-                    : 'bg-canvas-subtle dark:bg-obsidian-subtle text-charcoal dark:text-cream hover:bg-charcoal/10 dark:hover:bg-cream/10 border border-charcoal/15 dark:border-cream/15'
-                }`}
-              >
-                {cat}
-              </button>
-            ))}
+            {categories.map((cat) => {
+              const active = selectedCategory === cat;
+              return (
+                <button
+                  key={cat}
+                  onClick={() => setSelectedCategory(cat)}
+                  className={`px-3 py-1 text-xs font-medium uppercase tracking-wider transition-all border ${
+                    active
+                      ? 'bg-olive text-canvas dark:bg-sage dark:text-obsidian border-olive dark:border-sage font-bold shadow-sm'
+                      : 'bg-canvas-subtle/40 dark:bg-obsidian-subtle/40 text-charcoal-muted dark:text-cream-muted border-charcoal/12 dark:border-cream/12 hover:border-olive/30 dark:hover:border-sage/30 hover:text-charcoal dark:hover:text-cream'
+                  }`}
+                >
+                  {cat}
+                </button>
+              );
+            })}
           </div>
         </div>
       </div>
 
-      {/* Events Agenda / Schedule */}
+      {/* Events Listing: Side-by-Side Blocks (Not Horizontal Rows) */}
       {loading ? (
-        <div className="text-center py-24 text-charcoal-subtle dark:text-cream-subtle font-mono text-sm">
+        <div className="text-center py-20 text-charcoal-subtle dark:text-cream-subtle font-mono text-xs">
           Loading departmental agenda...
         </div>
       ) : displayedEvents.length === 0 ? (
-        <div className="text-center py-24 border border-dashed editorial-rule max-w-lg mx-auto p-12 space-y-3">
-          <Calendar className="w-8 h-8 text-olive dark:text-sage mx-auto" />
-          <h3 className="font-serif text-lg font-bold text-charcoal dark:text-cream">
-            No Assemblies in View
+        <div className="text-center py-16 border border-charcoal/15 dark:border-cream/15 max-w-md mx-auto p-8 space-y-3 bg-canvas-subtle dark:bg-obsidian-subtle">
+          <Calendar className="w-7 h-7 text-olive dark:text-sage mx-auto" />
+          <h3 className="text-base font-bold text-charcoal dark:text-cream">
+            No Events Found
           </h3>
-          <p className="text-xs text-charcoal-muted dark:text-cream-muted font-sans">
-            There are currently no events registered under the selected horizon or discipline.
+          <p className="text-xs text-charcoal-muted dark:text-cream-muted">
+            No events match the selected timeline or category.
           </p>
         </div>
       ) : (
-        <div className="divide-y editorial-rule">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-7">
           {displayedEvents.map((evt) => {
-            const isCompleted = evt.status === 'completed' || new Date(evt.end_time) < now;
-            const seatsRemaining = Math.max(0, evt.max_capacity - evt.current_count);
-            const isFull = seatsRemaining <= 0;
-            const isClosed = isCompleted || evt.is_registration_open !== 1 || new Date(evt.registration_deadline) < now;
+            const completed = isCompleted(evt);
+            const ongoing = isOngoing(evt);
+            const isClosed = completed || evt.is_registration_open !== 1 || new Date(evt.registration_deadline) < now;
             const dateObj = new Date(evt.start_time);
             const monthStr = dateObj.toLocaleString('en-US', { month: 'short' }).toUpperCase();
             const dayStr = dateObj.getDate().toString().padStart(2, '0');
+            const eventImg = getEventImage(evt);
 
             let branches: string[] = ['CSE'];
             let semesters: number[] = [1, 2, 3, 4, 5, 6, 7, 8];
@@ -187,159 +227,137 @@ export const EventsPage: React.FC = () => {
             return (
               <div
                 key={evt.id}
-                className="py-12 first:pt-0 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start group"
+                className="flex flex-col justify-between border border-charcoal/12 dark:border-cream/12 bg-canvas-subtle/40 dark:bg-obsidian-subtle/40 hover:border-olive/50 dark:hover:border-sage/50 transition-all duration-200 group overflow-hidden"
               >
-                {/* Date Plinth (2 Columns) */}
-                <div className="lg:col-span-2 flex items-baseline lg:flex-col lg:items-start gap-3">
-                  <span className="font-serif text-5xl sm:text-6xl font-black text-olive dark:text-sage">
-                    {dayStr}
-                  </span>
-                  <div className="flex flex-col">
-                    <span className="font-mono text-sm font-bold tracking-widest text-charcoal dark:text-cream">
-                      {monthStr} {dateObj.getFullYear()}
-                    </span>
-                    <span className="font-mono text-xs text-charcoal-subtle dark:text-cream-subtle flex items-center gap-1 mt-0.5">
-                      <Clock className="w-3 h-3" />
-                      <span>{dateObj.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
-                    </span>
-                  </div>
-                </div>
-
-                {/* Event Core Details (7 Columns) */}
-                <div className="lg:col-span-7 space-y-4">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-[10px] uppercase font-mono tracking-widest font-bold px-2 py-0.5 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 dark:border-cream/15 text-charcoal dark:text-cream">
-                      {evt.category}
-                    </span>
-
-                    {isCompleted ? (
-                      <span className="px-2 py-0.5 bg-emerald-950/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 text-[10px] font-mono uppercase font-bold tracking-wider flex items-center gap-1">
-                        <CheckCircle2 className="w-3 h-3" />
-                        Concluded Assembly
-                      </span>
-                    ) : evt.is_paid && evt.fee_amount ? (
-                      <span className="px-2 py-0.5 bg-olive text-canvas dark:bg-sage dark:text-obsidian text-[10px] font-mono uppercase font-bold tracking-wider">
-                        Fee: ₹{(evt.fee_amount / 100).toFixed(2)}
-                      </span>
-                    ) : (
-                      <span className="px-2 py-0.5 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 dark:border-cream/15 text-[10px] font-mono uppercase text-charcoal-muted dark:text-cream-muted">
-                        Free Admission
-                      </span>
-                    )}
-
-                    {!isCompleted && (
-                      <span className="text-xs font-mono text-charcoal-subtle dark:text-cream-subtle">
-                        {isFull ? (
-                          <span className="text-red-600 dark:text-red-400 font-bold">Booked Out</span>
-                        ) : isClosed ? (
-                          <span className="text-charcoal-subtle dark:text-cream-subtle font-bold">Registration Closed</span>
-                        ) : (
-                          <span className="text-olive dark:text-sage font-bold">{seatsRemaining} seats available</span>
-                        )}
-                      </span>
-                    )}
-
-                    {isCompleted && parsedGallery.length > 0 && (
-                      <span className="text-[10px] font-mono text-olive dark:text-sage font-bold flex items-center gap-1">
-                        <Camera className="w-3 h-3" />
-                        {parsedGallery.length} Photographic Moments
-                      </span>
-                    )}
-                  </div>
-
-                  <h3
-                    onClick={() => {
-                      if (isCompleted) {
-                        setGlimpseEvent(evt);
-                      }
-                    }}
-                    className={`font-serif text-2xl sm:text-3xl font-bold text-charcoal dark:text-cream leading-snug transition-colors ${
-                      isCompleted ? 'cursor-pointer hover:text-olive dark:hover:text-sage' : 'group-hover:text-olive dark:group-hover:text-sage'
-                    }`}
-                  >
-                    {evt.title}
-                  </h3>
-
-                  <p className="font-sans text-xs sm:text-sm text-charcoal-muted dark:text-cream-muted leading-relaxed font-normal max-w-2xl">
-                    {evt.description}
-                  </p>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 text-xs font-mono text-charcoal-subtle dark:text-cream-subtle">
-                    <div className="flex items-center gap-1.5">
-                      <MapPin className="w-3.5 h-3.5 text-olive dark:text-sage flex-shrink-0" />
-                      <span className="truncate">{evt.venue}</span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <Users className="w-3.5 h-3.5 text-olive dark:text-sage flex-shrink-0" />
-                      <span>Target: {branches.join(', ')} (Sem: {semesters.join(', ')})</span>
-                    </div>
-                  </div>
-
-                  {/* Compact Visual Glimpse Strip for Completed Events */}
-                  {isCompleted && parsedGallery.length > 0 && (
-                    <div
-                      onClick={() => setGlimpseEvent(evt)}
-                      className="pt-2 cursor-pointer flex items-center gap-2 overflow-x-auto py-2 group/strip"
-                    >
-                      {parsedGallery.slice(0, 4).map((p: any, pIdx: number) => (
-                        <div
-                          key={pIdx}
-                          className="w-20 h-14 flex-shrink-0 border border-charcoal/20 dark:border-cream/20 overflow-hidden relative"
-                        >
-                          <img
-                            src={p.url}
-                            alt={p.caption || 'Glimpse'}
-                            className="w-full h-full object-cover transition duration-300 group-hover/strip:scale-105"
-                          />
-                        </div>
-                      ))}
-                      <div className="px-3 py-3 border border-dashed border-charcoal/20 dark:border-cream/20 text-[10px] font-mono text-olive dark:text-sage font-bold flex items-center gap-1 whitespace-nowrap">
-                        <Sparkles className="w-3 h-3" />
-                        <span>Explore Glimpse Mosaic →</span>
+                <div>
+                  {/* Event Real Magazine Photo Banner if available */}
+                  {eventImg ? (
+                    <div className="relative h-44 w-full bg-canvas-muted dark:bg-obsidian-muted overflow-hidden border-b border-charcoal/10 dark:border-cream/10">
+                      <img
+                        src={eventImg}
+                        alt={evt.title}
+                        className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                        loading="lazy"
+                      />
+                      <div className="absolute top-2.5 left-2.5 px-2 py-0.5 bg-canvas/90 dark:bg-obsidian/90 backdrop-blur-sm border border-charcoal/10 dark:border-cream/10 text-[9px] uppercase tracking-wider text-olive dark:text-sage font-bold">
+                        {evt.category}
+                      </div>
+                      <div className="absolute top-2.5 right-2.5 px-2 py-0.5 bg-canvas/90 dark:bg-obsidian/90 backdrop-blur-sm border border-charcoal/10 dark:border-cream/10 text-[10px] font-mono font-bold text-charcoal dark:text-cream">
+                        {monthStr} {dayStr}
                       </div>
                     </div>
-                  )}
-                </div>
-
-                {/* CTA Action Column (3 Columns) */}
-                <div className="lg:col-span-3 lg:text-right pt-2 lg:pt-0 space-y-2">
-                  {isCompleted ? (
-                    <button
-                      onClick={() => setGlimpseEvent(evt)}
-                      className="btn-editorial-solid w-full sm:w-auto flex items-center justify-center gap-1.5 bg-olive text-canvas hover:bg-olive/90"
-                    >
-                      <Sparkles className="w-3.5 h-3.5" />
-                      <span>View Retrospective Glimpse</span>
-                    </button>
                   ) : (
-                    <button
-                      onClick={() => setSelectedEvent(evt)}
-                      disabled={isFull || isClosed}
-                      className="btn-editorial-solid w-full sm:w-auto disabled:opacity-30 disabled:pointer-events-none"
-                    >
-                      {isFull ? (
-                        <span>Full Capacity</span>
-                      ) : isClosed ? (
-                        <span>Closed</span>
-                      ) : (
-                        <>
-                          <span>Register Seat</span>
-                          <ArrowRight className="w-3.5 h-3.5" />
-                        </>
-                      )}
-                    </button>
+                    /* Clean Top Bar when no banner */
+                    <div className="p-5 pb-0 flex items-center justify-between gap-2">
+                      <span className="text-[10px] uppercase tracking-wider font-mono font-bold px-2 py-0.5 bg-canvas dark:bg-obsidian border border-charcoal/15 dark:border-cream/15 text-olive dark:text-sage">
+                        {evt.category}
+                      </span>
+                      <span className="text-xs font-mono font-bold text-charcoal dark:text-cream">
+                        {monthStr} {dayStr}, {dateObj.getFullYear()}
+                      </span>
+                    </div>
                   )}
 
-                  {!isCompleted && (
-                    <p className="text-[10px] font-mono text-charcoal-subtle dark:text-cream-subtle">
-                      Deadline: {new Date(evt.registration_deadline).toLocaleDateString()}
+                  {/* Body Details */}
+                  <div className="p-5 space-y-3">
+                    {/* Status Pill */}
+                    <div className="flex items-center gap-2">
+                      {ongoing ? (
+                        <span className="px-2 py-0.5 bg-emerald-600/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 text-[10px] font-mono uppercase font-bold tracking-wider flex items-center gap-1">
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                          Live Now
+                        </span>
+                      ) : completed ? (
+                        <span className="px-2 py-0.5 bg-purple-600/15 text-purple-700 dark:text-purple-300 border border-purple-500/30 text-[10px] font-mono uppercase font-bold tracking-wider flex items-center gap-1">
+                          <CheckCircle2 className="w-3 h-3" />
+                          Completed
+                        </span>
+                      ) : (
+                        <span className="px-2 py-0.5 bg-blue-600/15 text-blue-700 dark:text-blue-300 border border-blue-500/30 text-[10px] font-mono uppercase font-bold tracking-wider flex items-center gap-1">
+                          <Calendar className="w-3 h-3" />
+                          Upcoming
+                        </span>
+                      )}
+
+                      {evt.is_paid && evt.fee_amount ? (
+                        <span className="px-2 py-0.5 bg-olive/10 text-olive dark:text-sage text-[10px] font-mono font-bold">
+                          ₹{(evt.fee_amount / 100).toFixed(0)}
+                        </span>
+                      ) : (
+                        <span className="text-[10px] font-mono text-charcoal-subtle dark:text-cream-subtle">
+                          Free
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Title */}
+                    <h3
+                      onClick={() => {
+                        if (completed) setGlimpseEvent(evt);
+                      }}
+                      className={`text-base sm:text-lg font-bold text-charcoal dark:text-cream leading-snug line-clamp-2 transition-colors ${
+                        completed ? 'cursor-pointer hover:text-olive dark:hover:text-sage' : 'group-hover:text-olive dark:group-hover:text-sage'
+                      }`}
+                    >
+                      {evt.title}
+                    </h3>
+
+                    {/* Description */}
+                    <p className="text-xs text-charcoal-muted dark:text-cream-muted leading-relaxed line-clamp-3">
+                      {evt.description}
                     </p>
-                  )}
+
+                    {/* Meta info: Time, Venue, Eligibility */}
+                    <div className="space-y-1.5 pt-1 text-xs text-charcoal-subtle dark:text-cream-subtle font-mono">
+                      <div className="flex items-center gap-1.5">
+                        <Clock className="w-3.5 h-3.5 text-olive dark:text-sage flex-shrink-0" />
+                        <span>{dateObj.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <MapPin className="w-3.5 h-3.5 text-olive dark:text-sage flex-shrink-0" />
+                        <span className="truncate">{evt.venue}</span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <Users className="w-3.5 h-3.5 text-olive dark:text-sage flex-shrink-0" />
+                        <span className="truncate">{branches.join(', ')} (Sem: {semesters.join(', ')})</span>
+                      </div>
+                    </div>
+                  </div>
                 </div>
 
-                {/* Event Gallery & Post-Event Highlights Showcase (Inline) */}
+                {/* Bottom Action Area */}
+                <div className="p-5 pt-0">
+                  <div className="pt-3 border-t border-charcoal/10 dark:border-cream/10">
+                    {completed ? (
+                      <button
+                        onClick={() => setGlimpseEvent(evt)}
+                        className="btn-editorial-solid w-full text-xs py-2 flex items-center justify-center gap-1.5"
+                      >
+                        <Sparkles className="w-3.5 h-3.5" />
+                        <span>View Glimpse</span>
+                      </button>
+                    ) : (
+                      <button
+                        onClick={() => setSelectedEvent(evt)}
+                        disabled={isClosed}
+                        className="btn-editorial-solid w-full text-xs py-2 flex items-center justify-center gap-1.5 disabled:opacity-30 disabled:pointer-events-none"
+                      >
+                        {isClosed ? (
+                          <span>Registration Closed</span>
+                        ) : (
+                          <>
+                            <span>Register</span>
+                            <ArrowRight className="w-3.5 h-3.5" />
+                          </>
+                        )}
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Gallery preview if available */}
                 {(evt.event_gallery || evt.post_event_report || evt.poster_url) && (
-                  <div className="lg:col-span-12 pt-2 border-t border-charcoal/10 dark:border-cream/10">
+                  <div className="px-5 pb-5 pt-0">
                     <EventGalleryShowcase
                       event={evt}
                       onOpenGlimpse={() => setGlimpseEvent(evt)}

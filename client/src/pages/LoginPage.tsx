@@ -445,7 +445,7 @@ export const LoginPage: React.FC = () => {
 
                   <div>
                     <label className="block text-xs font-mono uppercase tracking-wider text-charcoal dark:text-cream mb-1 font-bold">
-                      University Seat Number (USN)
+                      Student USN
                     </label>
                     <input
                       type="text"
@@ -686,12 +686,12 @@ export const LoginPage: React.FC = () => {
             <div className="space-y-6">
               <form onSubmit={handleForgotEmailLookup} className="space-y-5">
                 <div className="p-3 bg-canvas border border-charcoal/10 text-xs font-mono text-charcoal dark:text-cream leading-relaxed">
-                  Enter your University Seat Number (USN). The system will reveal the email address associated with your student profile.
+                  Enter your Student USN. The system will reveal the email address associated with your student profile.
                 </div>
 
                 <div>
                   <label className="block text-xs font-mono uppercase tracking-wider text-charcoal dark:text-cream mb-1 font-bold">
-                    University Seat Number (USN)
+                    Student USN
                   </label>
                   <input
                     type="text"

@@ -75,8 +75,8 @@ export const MyRegistrationsPage: React.FC = () => {
           </span>
         </div>
 
-        <h1 className="font-serif text-4xl sm:text-6xl font-black text-charcoal dark:text-cream tracking-tight">
-          My Assembly Passes
+        <h1 className="text-3xl sm:text-4xl font-bold text-charcoal dark:text-cream tracking-tight">
+          My Registered Events
         </h1>
         <p className="text-xs font-mono text-charcoal-muted dark:text-cream-muted">
           Enrolled scholar: <span className="text-charcoal dark:text-cream font-bold">{user.full_name}</span> ({user.usn || user.email})

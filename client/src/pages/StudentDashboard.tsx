@@ -1749,7 +1749,7 @@ export const StudentDashboard: React.FC = () => {
 
             <form onSubmit={handleUpdateProfile} className="space-y-4">
               <div>
-                <label className="block text-xs font-mono uppercase text-charcoal mb-1 font-bold">University Seat Number (USN)</label>
+                <label className="block text-xs font-mono uppercase text-charcoal mb-1 font-bold">Student USN</label>
                 <div className="p-2.5 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/20 text-xs font-mono font-bold text-olive dark:text-sage">
                   {user?.usn || 'N/A'} (Fixed Roster Record)
                 </div>
@@ -1835,7 +1835,7 @@ export const StudentDashboard: React.FC = () => {
                   type="text"
                   value={promoPrompt}
                   onChange={(e) => setPromoPrompt(e.target.value)}
-                  placeholder="e.g., Emphasize cash prizes, hands-on lab seats, and open registration deadline..."
+                  placeholder="e.g., Emphasize cash prizes, hands-on workshop experience, and open registration deadline..."
                   className="w-full px-3 py-2 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/20 text-xs font-mono"
                 />
               </div>

@@ -83,9 +83,9 @@ export const AdminDashboard: React.FC = () => {
   const [issueVol, setIssueVol] = useState(13);
   const [issueNum, setIssueNum] = useState(1);
   const [issueTitle, setIssueTitle] = useState('');
-  const [issueYear, setIssueYear] = useState('2025-2026');
+  const [issueYear, setIssueYear] = useState('2026-27');
   const [issueTheme, setIssueTheme] = useState('');
-  const [issueCover, setIssueCover] = useState('https://images.unsplash.com/photo-1518770660439-4636190af475?q=80&w=1200');
+  const [issueCover, setIssueCover] = useState('/magazines/vol5_iss5_may2026/cover.svg');
   const [issuePdf, setIssuePdf] = useState('/assets/cosmobit-edition.pdf');
   const [issueGdriveUrl, setIssueGdriveUrl] = useState('');
   const [issueExtractOcr, setIssueExtractOcr] = useState(true);
@@ -824,8 +824,9 @@ export const AdminDashboard: React.FC = () => {
                 className="input-editorial text-xs py-1 px-2.5"
               >
                 <option value="all">All Academic Years</option>
-                <option value="2025-2026">2025-2026</option>
-                <option value="2024-2025">2024-2025</option>
+                <option value="2026-27">2026-27</option>
+                <option value="2025-26">2025-26</option>
+                <option value="2024-25">2024-25</option>
               </select>
             </div>
 
@@ -2103,7 +2104,7 @@ Reethu S, 4JN23CS120, 6, A, 9845022001, reethu.s@jnnce.ac.in, Data structures le
                       required
                       value={issueYear}
                       onChange={(e) => setIssueYear(e.target.value)}
-                      placeholder="2025-2026"
+                      placeholder="2026-27"
                       className="w-full px-3 py-2 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 dark:border-cream/15 text-charcoal dark:text-cream"
                     />
                   </div>

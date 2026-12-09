@@ -51,6 +51,10 @@ export interface Article {
   status: 'draft' | 'in_review' | 'published' | 'archived';
   published_at?: string;
   created_at: string;
+  issue_title?: string;
+  issue_volume?: number;
+  issue_number?: number;
+  issue_academic_year?: string;
 }
 
 export interface CosmosEvent {

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500">
+  <defs>
+    <linearGradient id="cardBg11" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1A2022"/>
+      <stop offset="100%" stop-color="#0E1314"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="500" fill="url(#cardBg11)"/>
+  <rect x="30" y="30" width="740" height="440" fill="none" stroke="#7BA2A8" stroke-width="1" stroke-opacity="0.3"/>
+  
+  <!-- Safety shield / memory verify geometry -->
+  <polygon points="400,160 460,200 460,260 400,290 340,260 340,200" fill="none" stroke="#7BA2A8" stroke-width="1.5" opacity="0.8"/>
+  <line x1="400" y1="160" x2="400" y2="290" stroke="#7BA2A8" stroke-width="1" stroke-dasharray="2 3" opacity="0.6"/>
+
+  <text x="60" y="70" font-family="'Roboto', sans-serif" font-size="12" font-weight="700" fill="#7BA2A8" letter-spacing="3">TECHNICAL • FORMAL VERIFICATION</text>
+  <text x="60" y="375" font-family="'Playfair Display', Georgia, serif" font-size="24" font-weight="700" fill="#F5F2EB">Memory-Safe Dialects in Automotive Controllers</text>
+  <text x="60" y="415" font-family="'Roboto', sans-serif" font-size="14" fill="#E6E3DC" opacity="0.8">By Dr. Sankhya N Nayak • Editorial Board</text>
+  <text x="740" y="415" font-family="'Roboto', sans-serif" font-size="11" fill="#7BA2A8" text-anchor="end" letter-spacing="1">COSMOBIT RESEARCH SERIES</text>
+</svg>

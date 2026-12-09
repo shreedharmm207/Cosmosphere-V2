@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500">
+  <defs>
+    <linearGradient id="cardBg8" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#231F1C"/>
+      <stop offset="100%" stop-color="#14110E"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="500" fill="url(#cardBg8)"/>
+  <rect x="30" y="30" width="740" height="440" fill="none" stroke="#C78952" stroke-width="1" stroke-opacity="0.3"/>
+  
+  <!-- Minimalist human/philosophy wave emblem -->
+  <circle cx="400" cy="220" r="70" fill="none" stroke="#C78952" stroke-width="1.5" opacity="0.6"/>
+  <path d="M 360 220 C 380 200, 420 200, 440 220 C 420 250, 380 250, 360 220 Z" fill="none" stroke="#C78952" stroke-width="1.5" opacity="0.8"/>
+  <circle cx="400" cy="220" r="8" fill="#C78952" opacity="0.9"/>
+
+  <text x="60" y="70" font-family="'Roboto', sans-serif" font-size="12" font-weight="700" fill="#C78952" letter-spacing="3">NON-TECHNICAL • PSYCHOLOGY &amp; BIOLOGY</text>
+  <text x="60" y="375" font-family="'Playfair Display', Georgia, serif" font-size="28" font-weight="700" fill="#F5F2EB">Why Do Humans Cry?</text>
+  <text x="60" y="415" font-family="'Roboto', sans-serif" font-size="14" fill="#E6E3DC" opacity="0.8">By Ms. Nithyashree D N • 4th Sem CSE</text>
+  <text x="740" y="415" font-family="'Roboto', sans-serif" font-size="11" fill="#C78952" text-anchor="end" letter-spacing="1">COSMOBIT VOL. 5 • ISSUE 5</text>
+</svg>

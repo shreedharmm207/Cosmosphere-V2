@@ -167,8 +167,8 @@ export const PDFViewerModal: React.FC<PDFViewerModalProps> = ({ issue, isOpen, o
                 </div>
 
                 <div className="w-full border-t editorial-rule pt-3 flex justify-between text-[10px] font-mono text-charcoal-subtle dark:text-cream-subtle">
-                  <span>Editorial Directorate • COSMOBIT</span>
-                  <span>COSMOS Assembly</span>
+                  <span>COSMOBIT Publication</span>
+                  <span>Session {issue.academic_year || '2026-27'}</span>
                 </div>
               </div>
             ) : (

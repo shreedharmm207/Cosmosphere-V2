@@ -136,7 +136,7 @@ export const EventGlimpseModal: React.FC<EventGlimpseModalProps> = ({
               </span>
               <span className="text-[10px] uppercase font-mono px-2 py-0.5 bg-emerald-950/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 font-bold flex items-center gap-1">
                 <CheckCircle2 className="w-3 h-3" />
-                Concluded Assembly
+                Completed Event
               </span>
             </div>
 
@@ -261,7 +261,7 @@ export const EventGlimpseModal: React.FC<EventGlimpseModalProps> = ({
 
                 <div className="p-3 bg-canvas dark:bg-obsidian border border-charcoal/10 dark:border-cream/10">
                   <span className="text-[10px] font-mono text-charcoal-subtle dark:text-cream-subtle uppercase block">
-                    Forum Assembly
+                    Event Category
                   </span>
                   <p className="font-serif text-2xl font-black text-charcoal dark:text-cream mt-0.5">
                     {event.category}

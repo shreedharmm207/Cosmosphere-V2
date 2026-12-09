@@ -229,7 +229,7 @@ export const RegisterModal: React.FC<RegisterModalProps> = ({
             <div className="p-4 bg-olive/10 border border-olive/30 text-olive dark:text-sage flex items-center gap-3">
               <CheckCircle2 className="w-5 h-5 flex-shrink-0" />
               <div>
-                <p className="font-bold text-xs uppercase tracking-wider">Payment Verified & Seat Confirmed</p>
+                <p className="font-bold text-xs uppercase tracking-wider">Payment Verified & Registration Confirmed</p>
                 <p className="text-xs mt-0.5">Your fee of ₹{paymentInfo.amount_in_rupees} has been approved by the coordinator.</p>
               </div>
             </div>
@@ -403,7 +403,7 @@ export const RegisterModal: React.FC<RegisterModalProps> = ({
 
           <div>
             <span className="text-[10px] uppercase font-mono tracking-widest text-olive dark:text-sage font-bold block">
-              COSMOS Assembly Pass Issued
+              COSMOS Event Pass Issued
             </span>
             <h4 className="font-serif text-2xl font-bold text-charcoal dark:text-cream mt-1">
               Admission Registered
@@ -444,7 +444,7 @@ export const RegisterModal: React.FC<RegisterModalProps> = ({
                 <span className="font-bold">{confirmedReg.usn}</span>
               </div>
               <div>
-                <span className="text-charcoal-subtle dark:text-cream-subtle block text-[10px] uppercase">Assembly Hall:</span>
+                <span className="text-charcoal-subtle dark:text-cream-subtle block text-[10px] uppercase">Venue:</span>
                 <span>{event.venue}</span>
               </div>
               <div>
@@ -492,7 +492,7 @@ export const RegisterModal: React.FC<RegisterModalProps> = ({
             <div className="flex items-center gap-2">
               <Users className="w-3.5 h-3.5 text-olive dark:text-sage" />
               <span>
-                Capacity: {event.current_count} / {event.max_capacity} seats filled
+                Registered: {event.current_count} / {event.max_capacity}
               </span>
             </div>
           </div>

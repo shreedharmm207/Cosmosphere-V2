@@ -66,13 +66,7 @@ export const Navbar: React.FC = () => {
             <span className="font-serif font-black text-2xl sm:text-3xl tracking-tight text-olive dark:text-sage group-hover:opacity-85 transition-opacity">
               COSMOSPHERE
             </span>
-            <span className="hidden sm:inline-block text-[9px] uppercase tracking-editorial font-mono px-1.5 py-0.5 bg-canvas-muted dark:bg-obsidian-muted text-charcoal dark:text-cream">
-              JNNCE CSE
-            </span>
           </div>
-          <span className="text-[10px] uppercase tracking-widest text-charcoal-subtle dark:text-cream-subtle font-sans -mt-0.5">
-            Periodical • Forum • Intelligence
-          </span>
         </Link>
 
         {/* Desktop Nav Links - Architectural Minimalist Style */}

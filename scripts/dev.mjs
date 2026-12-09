@@ -1,5 +1,11 @@
 import { spawn } from 'node:child_process';
 import process from 'node:process';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const projectRoot = path.resolve(__dirname, '..');
 
 const isWindows = process.platform === 'win32';
 const npmCmd = isWindows ? 'npm.cmd' : 'npm';
@@ -10,17 +16,23 @@ console.log('\x1b[36m%s\x1b[0m', '==============================================
 console.log('Starting Backend API on http://localhost:4000 ...');
 console.log('Starting Frontend UI  on http://localhost:5173 ...\n');
 
-const server = spawn(npmCmd, ['run', 'dev', '--prefix', 'server'], {
-  stdio: 'inherit',
-  shell: false,
-  env: { ...process.env, FORCE_COLOR: '1' }
-});
+const spawnProcess = (cwd, script = 'dev') => {
+  if (isWindows) {
+    return spawn('cmd.exe', ['/c', 'npm', 'run', script], {
+      stdio: ['ignore', 'inherit', 'inherit'],
+      cwd,
+      env: { ...process.env, FORCE_COLOR: '1' }
+    });
+  }
+  return spawn('npm', ['run', script], {
+    stdio: ['ignore', 'inherit', 'inherit'],
+    cwd,
+    env: { ...process.env, FORCE_COLOR: '1' }
+  });
+};
 
-const client = spawn(npmCmd, ['run', 'dev', '--prefix', 'client'], {
-  stdio: 'inherit',
-  shell: false,
-  env: { ...process.env, FORCE_COLOR: '1' }
-});
+const server = spawnProcess(path.resolve(projectRoot, 'server'), 'dev');
+const client = spawnProcess(path.resolve(projectRoot, 'client'), 'dev');
 
 const cleanup = (code = 0) => {
   console.log('\nShutting down COSMOSPHERE local development processes...');

@@ -4,6 +4,49 @@ import { api } from '../services/api';
 import { Article, MagazineIssue } from '../types';
 import { Clock, Eye, ArrowLeft, BookOpen, Share2, Check } from 'lucide-react';
 
+// Helper to guarantee authentic original magazine photo instead of black SVGs or Unsplash
+const getOriginalMagazineImage = (art: Article): string => {
+  const cover = art.cover_image_url || '';
+  if (cover.endsWith('.jpg') || cover.endsWith('.png') || cover.endsWith('.webp')) {
+    return cover;
+  }
+  const slug = (art.slug || '').toLowerCase();
+  if (slug.includes('human') || slug.includes('handshake')) {
+    return '/magazines/articles/photo_humans_ai.jpg';
+  }
+  if (slug.includes('copilot') || slug.includes('mcp')) {
+    return '/magazines/articles/photo_copilot_mcp.jpg';
+  }
+  if (slug.includes('agent')) {
+    return '/magazines/articles/photo_ai_agents.jpg';
+  }
+  if (slug.includes('hft') || slug.includes('speed') || slug.includes('cloud')) {
+    return '/magazines/articles/photo_hft_cloud.jpg';
+  }
+  if (slug.includes('steganography')) {
+    return '/magazines/articles/photo_steganography.jpg';
+  }
+  if (slug.includes('mental-health') && !slug.includes('sports')) {
+    return '/magazines/articles/photo_mental_health.jpg';
+  }
+  if (slug.includes('sports')) {
+    return '/magazines/articles/photo_sports_mental.jpg';
+  }
+  if (slug.includes('cry') || slug.includes('tear')) {
+    return '/magazines/articles/photo_why_humans_cry.jpg';
+  }
+  if (slug.includes('farmer') || slug.includes('hope')) {
+    return '/magazines/articles/photo_farmers_journey.jpg';
+  }
+  if (slug.includes('generative-ai') || slug.includes('beyond-intelligence')) {
+    return '/magazines/articles/photo_generative_ai.jpg';
+  }
+  if (slug.includes('memory-safe') || slug.includes('automotive')) {
+    return '/magazines/articles/photo_automotive_controllers.jpg';
+  }
+  return '/magazines/articles/photo_humans_ai.jpg';
+};
+
 export const ArticleDetailPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
   const [article, setArticle] = useState<Article | null>(null);
@@ -72,34 +115,37 @@ export const ArticleDetailPage: React.FC = () => {
       </div>
 
       {/* Header Info */}
-      <div className="space-y-6 border-b editorial-rule pb-10">
+      <div className="space-y-6 border-b border-charcoal/10 dark:border-cream/10 pb-8">
         <div className="flex flex-wrap items-center gap-3">
           <span className="text-[10px] uppercase tracking-widest font-mono font-bold px-2 py-0.5 bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 dark:border-cream/15 text-olive dark:text-sage">
             {article.category}
           </span>
+          <span className="text-[10px] uppercase tracking-widest font-mono text-charcoal-subtle dark:text-cream-subtle">
+            Academic Session 2026-27
+          </span>
           {issue && (
             <Link
-              to="/magazine"
-              className="text-[10px] uppercase tracking-widest font-mono font-bold text-charcoal-subtle dark:text-cream-subtle hover:text-olive dark:hover:text-sage flex items-center gap-1"
+              to={`/magazines/${issue.id}`}
+              className="text-[10px] uppercase tracking-widest font-mono font-bold text-charcoal-subtle dark:text-cream-subtle hover:text-olive dark:hover:text-sage flex items-center gap-1 border-l border-charcoal/15 dark:border-cream/15 pl-3"
             >
               <BookOpen className="w-3 h-3" />
-              <span>COSMOBIT Vol. {issue.volume} Issue {issue.issue_number}</span>
+              <span>COSMOBIT Vol. {issue.volume} • Issue {issue.issue_number}</span>
             </Link>
           )}
         </div>
 
-        <h1 className="font-serif text-4xl sm:text-6xl lg:text-7xl font-black text-charcoal dark:text-cream leading-[1.05] tracking-tight">
+        <h1 className="font-serif text-3xl sm:text-4xl font-bold text-charcoal dark:text-cream leading-tight tracking-tight">
           {article.title}
         </h1>
 
-        <p className="font-serif italic text-lg sm:text-2xl text-charcoal-muted dark:text-cream-muted leading-relaxed">
+        <p className="font-serif italic text-base sm:text-xl text-charcoal-muted dark:text-cream-muted leading-relaxed">
           {article.excerpt}
         </p>
 
         {/* Scholar Byline & Reading Telemetry */}
-        <div className="flex flex-wrap items-center justify-between gap-6 pt-6 border-t editorial-rule text-xs font-mono">
+        <div className="flex flex-wrap items-center justify-between gap-6 pt-6 border-t border-charcoal/10 dark:border-cream/10 text-xs font-mono">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-olive text-canvas dark:bg-sage dark:text-obsidian flex items-center justify-center font-serif font-black text-base">
+            <div className="w-9 h-9 bg-olive text-canvas dark:bg-sage dark:text-obsidian flex items-center justify-center font-serif font-bold text-sm">
               {article.author_name.charAt(0)}
             </div>
             <div>
@@ -107,12 +153,12 @@ export const ArticleDetailPage: React.FC = () => {
                 {article.author_name}
               </span>
               <span className="text-[10px] text-charcoal-subtle dark:text-cream-subtle">
-                {article.author_role}
+                {article.author_role} • Dept. of CSE
               </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-6 text-charcoal-subtle dark:text-cream-subtle">
+          <div className="flex items-center gap-5 text-charcoal-subtle dark:text-cream-subtle">
             <div className="flex items-center gap-1.5">
               <Clock className="w-3.5 h-3.5" />
               <span>{article.read_time_minutes} min read</span>
@@ -133,16 +179,17 @@ export const ArticleDetailPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Featured Graphic/Cover */}
-      {article.cover_image_url && (
-        <div className="w-full aspect-[16/9] bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 dark:border-cream/15 overflow-hidden">
-          <img
-            src={article.cover_image_url}
-            alt={article.title}
-            className="w-full h-full object-cover grayscale-[10%]"
-          />
+      {/* Real Original Magazine Plate */}
+      <div className="w-full aspect-[16/9] max-h-[460px] bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 dark:border-cream/15 overflow-hidden relative">
+        <img
+          src={getOriginalMagazineImage(article)}
+          alt={article.title}
+          className="w-full h-full object-cover"
+        />
+        <div className="absolute top-3 left-3 px-2 py-0.5 bg-canvas/90 dark:bg-obsidian/90 backdrop-blur-sm border border-charcoal/10 dark:border-cream/10 text-[9px] font-mono uppercase tracking-widest text-olive dark:text-sage font-bold">
+          Original COSMOBIT Publication Plate
         </div>
-      )}
+      </div>
 
       {/* Article Body Content */}
       <div className="text-charcoal dark:text-cream space-y-6 leading-relaxed text-base sm:text-lg font-sans font-normal pt-4">
@@ -178,17 +225,12 @@ export const ArticleDetailPage: React.FC = () => {
         })}
       </div>
 
-      {/* Editorial Colophon Footnote */}
-      <div className="p-8 bg-canvas-subtle dark:bg-obsidian-subtle border-t-2 border-olive dark:border-sage mt-16 space-y-3">
-        <span className="text-[10px] uppercase tracking-editorial font-mono font-bold text-olive dark:text-sage block">
-          Editorial Attribution & Archival Registry
-        </span>
-        <h4 className="font-serif text-lg font-bold text-charcoal dark:text-cream">
-          COSMOSPHERE Scholarly Series — Department of CSE, JNNCE
-        </h4>
-        <p className="text-xs text-charcoal-muted dark:text-cream-muted leading-relaxed font-sans">
-          All peer submissions undergo rigorous editorial evaluation under the counsel of the COSMOBIT Editorial Directorate and COSMOS Faculty Advisors.
-        </p>
+      {/* Article Footer Navigation */}
+      <div className="pt-8 border-t border-charcoal/10 dark:border-cream/10 mt-12 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-charcoal-subtle dark:text-cream-subtle">
+        <span>COSMOBIT Publication • Session 2026-27</span>
+        <Link to="/articles" className="link-editorial text-xs">
+          <span>&larr; Back to all articles</span>
+        </Link>
       </div>
     </article>
   );

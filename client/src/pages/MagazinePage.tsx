@@ -26,27 +26,27 @@ export const MagazinePage: React.FC = () => {
     loadIssues();
   }, []);
 
-  const years = ['All', ...Array.from(new Set(issues.map((i) => i.academic_year)))];
-  const filtered = selectedYear === 'All' ? issues : issues.filter((i) => i.academic_year === selectedYear);
+  const years = ['All', ...Array.from(new Set(issues.map((i) => i.academic_year || '2026-27')))];
+  const filtered = selectedYear === 'All' ? issues : issues.filter((i) => (i.academic_year || '2026-27') === selectedYear);
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-24 space-y-16">
-      {/* Editorial Page Header */}
-      <div className="border-b editorial-rule pb-12 space-y-6">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 space-y-12 animate-fadeIn">
+      {/* Editorial Page Header with Modern Dividing Border */}
+      <div className="border-b border-charcoal/10 dark:border-cream/10 pb-8 space-y-4">
         <div className="flex items-center gap-3">
-          <span className="text-[10px] uppercase tracking-editorial font-mono font-bold text-olive dark:text-sage">
-            COSMOBIT Repository
+          <span className="text-[10px] uppercase tracking-widest font-mono font-bold text-olive dark:text-sage">
+            COSMOBIT Archive &amp; Repository
           </span>
-          <span className="h-px w-12 bg-charcoal/20 dark:bg-cream/20"></span>
+          <span className="h-px w-8 bg-charcoal/20 dark:bg-cream/20"></span>
           <span className="text-[10px] uppercase tracking-widest font-mono text-charcoal-subtle dark:text-cream-subtle">
-            CSE Annual Publications
+            Academic Session 2026-27
           </span>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-end">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-end">
           <div className="lg:col-span-8">
-            <h1 className="font-serif text-4xl sm:text-6xl lg:text-7xl font-black text-charcoal dark:text-cream tracking-tight leading-[1.05]">
-              Departmental Magazine Archive
+            <h1 className="font-serif text-3xl sm:text-4xl font-bold text-charcoal dark:text-cream tracking-tight leading-snug">
+              Departmental Magazine Publications &amp; Volumes
             </h1>
           </div>
           <div className="lg:col-span-4">
@@ -57,7 +57,7 @@ export const MagazinePage: React.FC = () => {
         </div>
 
         {/* Academic Year Filter Bar - Clean architectural tabs */}
-        <div className="flex flex-wrap items-center gap-2 pt-6">
+        <div className="flex flex-wrap items-center gap-2 pt-4">
           <span className="text-[10px] uppercase tracking-widest font-mono font-bold text-charcoal-subtle dark:text-cream-subtle mr-2">
             Filter Session:
           </span>
@@ -65,9 +65,9 @@ export const MagazinePage: React.FC = () => {
             <button
               key={year}
               onClick={() => setSelectedYear(year)}
-              className={`px-4 py-2 text-xs font-mono uppercase tracking-wider transition ${
+              className={`px-3 py-1.5 text-xs font-mono uppercase tracking-wider transition ${
                 selectedYear === year
-                  ? 'bg-olive text-canvas dark:bg-sage dark:text-obsidian font-bold'
+                  ? 'bg-olive text-canvas dark:bg-sage dark:text-obsidian font-bold shadow-sm'
                   : 'bg-canvas-subtle dark:bg-obsidian-subtle text-charcoal dark:text-cream hover:bg-charcoal/10 dark:hover:bg-cream/10 border border-charcoal/15 dark:border-cream/15'
               }`}
             >
@@ -79,56 +79,56 @@ export const MagazinePage: React.FC = () => {
 
       {/* Issues Catalog */}
       {loading ? (
-        <div className="text-center py-24 text-charcoal-subtle dark:text-cream-subtle font-mono text-sm">
+        <div className="text-center py-20 text-charcoal-subtle dark:text-cream-subtle font-mono text-xs">
           Retrieving archival editions...
         </div>
       ) : filtered.length === 0 ? (
-        <div className="text-center py-24 border border-dashed editorial-rule max-w-lg mx-auto p-12 space-y-3">
-          <BookOpen className="w-8 h-8 text-olive dark:text-sage mx-auto" />
-          <h3 className="font-serif text-lg font-bold text-charcoal dark:text-cream">
+        <div className="text-center py-16 border border-charcoal/15 dark:border-cream/15 max-w-lg mx-auto p-8 space-y-3 bg-canvas-subtle dark:bg-obsidian-subtle">
+          <BookOpen className="w-7 h-7 text-olive dark:text-sage mx-auto" />
+          <h3 className="font-serif text-base font-bold text-charcoal dark:text-cream">
             No Archival Editions Found
           </h3>
           <p className="text-xs text-charcoal-muted dark:text-cream-muted font-sans">
-            No published editions correspond to the selected filter criteria.
+            No published editions correspond to the selected session filter.
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-12 lg:gap-16">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 lg:gap-10">
           {filtered.map((issue) => (
             <div
               key={issue.id}
-              className="flex flex-col justify-between space-y-6 group"
+              className="flex flex-col justify-between p-6 border border-charcoal/12 dark:border-cream/12 bg-canvas-subtle/40 dark:bg-obsidian-subtle/40 hover:border-olive/40 dark:hover:border-sage/40 transition-colors group"
             >
-              {/* Clean rectangular book jacket (no rounded cards, no floating shadows) */}
-              <div className="relative aspect-[3/4] bg-canvas-subtle dark:bg-obsidian-subtle border border-charcoal/15 dark:border-cream/15 p-3 overflow-hidden">
+              {/* Reduced book folio cover container */}
+              <div className="relative aspect-[3/4] max-w-[210px] w-full mx-auto bg-canvas dark:bg-obsidian border border-charcoal/15 dark:border-cream/15 p-2 overflow-hidden shadow-sm hover:shadow-md transition-shadow">
                 <img
                   src={issue.cover_image_url}
                   alt={issue.title}
-                  className="w-full h-full object-cover grayscale-[10%] group-hover:scale-[1.02] transition-transform duration-500"
+                  className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
                 />
-                <div className="absolute top-5 right-5">
+                <div className="absolute top-3 right-3">
                   <span className={`px-2 py-0.5 text-[9px] font-mono uppercase tracking-widest font-bold ${
                     issue.status === 'published'
-                      ? 'bg-canvas dark:bg-obsidian text-olive dark:text-sage border border-olive/30 dark:border-sage/30'
-                      : 'bg-canvas dark:bg-obsidian text-ochre border border-ochre/30'
+                      ? 'bg-canvas/90 dark:bg-obsidian/90 text-olive dark:text-sage border border-olive/30 dark:border-sage/30'
+                      : 'bg-canvas/90 dark:bg-obsidian/90 text-ochre border border-ochre/30'
                   }`}>
                     {issue.status}
                   </span>
                 </div>
-                <div className="absolute bottom-5 left-5 right-5 p-3 bg-canvas/90 dark:bg-obsidian/90 backdrop-blur-sm border border-charcoal/10 dark:border-cream/10 text-xs font-mono">
-                  <span className="text-charcoal dark:text-cream font-bold block">
+                <div className="absolute bottom-3 left-3 right-3 p-2 bg-canvas/95 dark:bg-obsidian/95 backdrop-blur-sm border border-charcoal/10 dark:border-cream/10 text-xs font-mono">
+                  <span className="text-charcoal dark:text-cream font-bold block text-[11px]">
                     Vol. {issue.volume} • Issue {issue.issue_number}
                   </span>
                   <span className="text-[10px] text-charcoal-subtle dark:text-cream-subtle">
-                    Session {issue.academic_year}
+                    Session {issue.academic_year || '2026-27'}
                   </span>
                 </div>
               </div>
 
               {/* Publication Details */}
-              <div className="space-y-3 flex-1 flex flex-col justify-between">
+              <div className="space-y-3 flex-1 flex flex-col justify-between pt-5">
                 <div className="space-y-2">
-                  <h3 className="font-serif text-2xl font-bold text-charcoal dark:text-cream leading-snug group-hover:text-olive dark:group-hover:text-sage transition-colors">
+                  <h3 className="font-serif text-xl sm:text-2xl font-bold text-charcoal dark:text-cream leading-snug group-hover:text-olive dark:group-hover:text-sage transition-colors">
                     {issue.title}
                   </h3>
 
@@ -143,18 +143,18 @@ export const MagazinePage: React.FC = () => {
                   </p>
                 </div>
 
-                <div className="pt-4 border-t editorial-rule flex flex-col gap-2">
+                <div className="pt-4 border-t border-charcoal/10 dark:border-cream/10 flex flex-col gap-2">
                   <div className="flex items-center justify-between gap-3">
                     <button
                       onClick={() => navigate(`/magazines/${issue.id}`)}
-                      className="btn-editorial-solid flex-1"
+                      className="btn-editorial-solid flex-1 text-xs py-2"
                     >
                       <BookOpen className="w-3.5 h-3.5" />
-                      <span>Read Issue</span>
+                      <span>Read Volume</span>
                     </button>
                     <button
                       onClick={() => setSelectedIssue(issue)}
-                      className="btn-editorial-outline px-3"
+                      className="btn-editorial-outline px-3 py-2"
                       title="Quick Preview & Download"
                     >
                       <Download className="w-4 h-4" />

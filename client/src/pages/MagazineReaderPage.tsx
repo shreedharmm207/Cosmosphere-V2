@@ -218,9 +218,10 @@ export const MagazineReaderPage: React.FC = () => {
 
         const matchIdx = text.toLowerCase().indexOf(query);
         if (matchIdx !== -1) {
-          const start = Math.max(0, matchIdx - 40);
-          const end = Math.min(text.length, matchIdx + query.length + 60);
-          const snippet = (start > 0 ? '...' : '') + text.substring(start, end).trim() + (end < text.length ? '...' : '');
+          // Extract full sentence / contextual paragraph around the match
+          const start = Math.max(0, matchIdx - 120);
+          const end = Math.min(text.length, matchIdx + query.length + 200);
+          const snippet = (start > 0 ? '… ' : '') + text.substring(start, end).trim() + (end < text.length ? ' …' : '');
 
           matches.push({
             pageNumber: p,

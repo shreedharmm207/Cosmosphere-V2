@@ -20,6 +20,50 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 
+// Helper to guarantee authentic original magazine photo instead of black SVGs or Unsplash
+const getOriginalMagazineImage = (art?: Article | null): string => {
+  if (!art) return '/magazines/articles/photo_humans_ai.jpg';
+  const cover = art.cover_image_url || '';
+  if (cover.endsWith('.jpg') || cover.endsWith('.png') || cover.endsWith('.webp')) {
+    return cover;
+  }
+  const slug = (art.slug || '').toLowerCase();
+  if (slug.includes('human') || slug.includes('handshake')) {
+    return '/magazines/articles/photo_humans_ai.jpg';
+  }
+  if (slug.includes('copilot') || slug.includes('mcp')) {
+    return '/magazines/articles/photo_copilot_mcp.jpg';
+  }
+  if (slug.includes('agent')) {
+    return '/magazines/articles/photo_ai_agents.jpg';
+  }
+  if (slug.includes('hft') || slug.includes('speed') || slug.includes('cloud')) {
+    return '/magazines/articles/photo_hft_cloud.jpg';
+  }
+  if (slug.includes('steganography')) {
+    return '/magazines/articles/photo_steganography.jpg';
+  }
+  if (slug.includes('mental-health') && !slug.includes('sports')) {
+    return '/magazines/articles/photo_mental_health.jpg';
+  }
+  if (slug.includes('sports')) {
+    return '/magazines/articles/photo_sports_mental.jpg';
+  }
+  if (slug.includes('cry') || slug.includes('tear')) {
+    return '/magazines/articles/photo_why_humans_cry.jpg';
+  }
+  if (slug.includes('farmer') || slug.includes('hope')) {
+    return '/magazines/articles/photo_farmers_journey.jpg';
+  }
+  if (slug.includes('generative-ai') || slug.includes('beyond-intelligence')) {
+    return '/magazines/articles/photo_generative_ai.jpg';
+  }
+  if (slug.includes('memory-safe') || slug.includes('automotive')) {
+    return '/magazines/articles/photo_automotive_controllers.jpg';
+  }
+  return '/magazines/articles/photo_humans_ai.jpg';
+};
+
 export const LandingPage: React.FC = () => {
   const [issues, setIssues] = useState<MagazineIssue[]>([]);
   const [articles, setArticles] = useState<Article[]>([]);
@@ -67,32 +111,32 @@ export const LandingPage: React.FC = () => {
 
   return (
     <div className="w-full">
-      {/* 1. HERO SECTION: Asymmetric, Editorial, Oversized Serif Hierarchy */}
-      <section className="pt-20 sm:pt-32 pb-24 sm:pb-36 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-start">
+      {/* 1. HERO SECTION: Clean Architectural Balance with Refined Heading Size */}
+      <section className="pt-12 sm:pt-20 pb-16 sm:pb-24 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
           {/* Main Editorial Masthead (8 Columns) */}
-          <div className="lg:col-span-8 space-y-8">
+          <div className="lg:col-span-8 space-y-6">
             <div className="flex items-center gap-3">
-              <span className="text-[10px] uppercase tracking-editorial font-mono font-bold text-olive dark:text-sage">
-                Issue Vol. XIII • Academic Year 2025–2026
+              <span className="text-[10px] uppercase tracking-widest font-mono font-bold text-olive dark:text-sage">
+                Issue Vol. XIII • Academic Year 2026–27
               </span>
-              <span className="h-px w-12 bg-charcoal/20 dark:bg-cream/20"></span>
+              <span className="h-px w-8 bg-charcoal/20 dark:bg-cream/20"></span>
               <span className="text-[10px] uppercase tracking-widest font-mono text-charcoal-subtle dark:text-cream-subtle">
                 JNNCE CSE
               </span>
             </div>
 
-            <h1 className="font-serif text-5xl sm:text-7xl lg:text-8xl font-black text-olive dark:text-sage leading-[1.02] tracking-tight">
+            <h1 className="font-serif text-3xl sm:text-5xl lg:text-6xl font-bold text-olive dark:text-sage leading-[1.1] tracking-tight">
               One Department. <br />
               <span className="italic font-normal text-charcoal dark:text-cream">Countless Stories.</span> <br />
-              A Living Commons.
+              A Connected Community.
             </h1>
 
-            <p className="font-sans text-base sm:text-xl text-charcoal-muted dark:text-cream-muted max-w-2xl leading-relaxed font-normal">
-              COSMOSPHERE is the official digital periodical and intellectual archive of the Department of Computer Science & Engineering at JNNCE. Uniting peer-reviewed student scholarship, technical literature, and the active collegiate assembly.
+            <p className="font-sans text-sm sm:text-lg text-charcoal-muted dark:text-cream-muted max-w-2xl leading-relaxed font-normal">
+              COSMOSPHERE is the official digital periodical and intellectual archive of the Department of Computer Science &amp; Engineering at JNNCE. Uniting peer-reviewed student scholarship, technical literature, and the active collegiate assembly.
             </p>
 
-            <div className="flex flex-wrap items-center gap-4 sm:gap-6 pt-4">
+            <div className="flex flex-wrap items-center gap-4 sm:gap-6 pt-2">
               <Link
                 to="/magazine"
                 className="btn-editorial-solid"
@@ -111,33 +155,33 @@ export const LandingPage: React.FC = () => {
                 to="/events"
                 className="link-editorial"
               >
-                <span>Explore Events & Assembly</span>
+                <span>Explore Events</span>
                 <ArrowRight className="w-4 h-4" />
               </Link>
             </div>
           </div>
 
-          {/* Right Column: Editorial Dispatch Note (4 Columns) - Asymmetric Offset */}
-          <div className="lg:col-span-4 lg:pt-6 space-y-8 border-t lg:border-t-0 lg:border-l editorial-rule pt-8 lg:pt-0 lg:pl-10">
+          {/* Right Column: Editorial Dispatch Note (4 Columns) */}
+          <div className="lg:col-span-4 lg:pt-4 space-y-6 border-t lg:border-t-0 lg:border-l border-charcoal/10 dark:border-cream/10 pt-6 lg:pt-0 lg:pl-8">
             <div>
-              <span className="text-[9px] uppercase tracking-editorial font-mono font-bold text-charcoal-subtle dark:text-cream-subtle block mb-2">
+              <span className="text-[9px] uppercase tracking-widest font-mono font-bold text-charcoal-subtle dark:text-cream-subtle block mb-2">
                 Editorial Dispatch
               </span>
-              <blockquote className="font-serif italic text-lg sm:text-xl text-charcoal dark:text-cream leading-snug">
+              <blockquote className="font-serif italic text-base sm:text-lg text-charcoal dark:text-cream leading-snug">
                 “Computing is neither merely machinery nor algorithms in isolation; it is the discipline through which a department authors its collective future.”
               </blockquote>
-              <p className="mt-3 text-xs font-mono text-charcoal-muted dark:text-cream-muted">
+              <p className="mt-2.5 text-xs font-mono text-charcoal-muted dark:text-cream-muted">
                 — Editorial Board, Vol. XIII
               </p>
             </div>
 
-            <div className="pt-6 border-t editorial-rule space-y-4">
-              <span className="text-[9px] uppercase tracking-editorial font-mono font-bold text-charcoal-subtle dark:text-cream-subtle block">
+            <div className="pt-5 border-t border-charcoal/10 dark:border-cream/10 space-y-4">
+              <span className="text-[9px] uppercase tracking-widest font-mono font-bold text-charcoal-subtle dark:text-cream-subtle block">
                 Departmental Census
               </span>
-              <div className="grid grid-cols-2 gap-6">
+              <div className="grid grid-cols-2 gap-5">
                 <div>
-                  <span className="font-serif text-3xl font-bold text-charcoal dark:text-cream block">
+                  <span className="font-serif text-2xl font-bold text-charcoal dark:text-cream block">
                     {stats?.issues.published || issues.filter((i) => i.status === 'published').length || 2}
                   </span>
                   <span className="text-[10px] uppercase font-mono tracking-wider text-charcoal-subtle dark:text-cream-subtle">
@@ -145,7 +189,7 @@ export const LandingPage: React.FC = () => {
                   </span>
                 </div>
                 <div>
-                  <span className="font-serif text-3xl font-bold text-charcoal dark:text-cream block">
+                  <span className="font-serif text-2xl font-bold text-charcoal dark:text-cream block">
                     {stats?.articles.published || articles.length || 5}+
                   </span>
                   <span className="text-[10px] uppercase font-mono tracking-wider text-charcoal-subtle dark:text-cream-subtle">
@@ -153,7 +197,7 @@ export const LandingPage: React.FC = () => {
                   </span>
                 </div>
                 <div>
-                  <span className="font-serif text-3xl font-bold text-charcoal dark:text-cream block">
+                  <span className="font-serif text-2xl font-bold text-charcoal dark:text-cream block">
                     {stats?.events.upcoming || events.length || 3}
                   </span>
                   <span className="text-[10px] uppercase font-mono tracking-wider text-charcoal-subtle dark:text-cream-subtle">
@@ -161,11 +205,11 @@ export const LandingPage: React.FC = () => {
                   </span>
                 </div>
                 <div>
-                  <span className="font-serif text-3xl font-bold text-charcoal dark:text-cream block">
+                  <span className="font-serif text-2xl font-bold text-charcoal dark:text-cream block">
                     {stats?.registrations.total || 120}+
                   </span>
                   <span className="text-[10px] uppercase font-mono tracking-wider text-charcoal-subtle dark:text-cream-subtle">
-                    Student Registrations
+                    Registrations
                   </span>
                 </div>
               </div>
@@ -174,72 +218,72 @@ export const LandingPage: React.FC = () => {
         </div>
       </section>
 
-      {/* 2. FEATURED MAGAZINE SPREAD: Organic Background Transition (No generic rounded card) */}
+      {/* 2. FEATURED MAGAZINE SPREAD: Reduced Cover Footprint & Modern Hairline Borders */}
       {featuredIssue && (
-        <section className="w-full bg-canvas-subtle dark:bg-obsidian-subtle py-24 sm:py-32 transition-colors duration-300">
+        <section className="w-full bg-canvas-subtle/60 dark:bg-obsidian-subtle/60 py-16 sm:py-20 border-t border-b border-charcoal/10 dark:border-cream/10 transition-colors duration-300">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             {/* Section Eyebrow */}
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-8 mb-12 border-b editorial-rule">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 mb-10 border-b border-charcoal/10 dark:border-cream/10">
               <div>
-                <span className="text-[10px] uppercase tracking-editorial font-mono text-olive dark:text-sage font-bold block mb-1">
+                <span className="text-[10px] uppercase tracking-widest font-mono text-olive dark:text-sage font-bold block mb-1">
                   Departmental Technical Periodical
                 </span>
-                <h2 className="font-serif text-3xl sm:text-5xl font-black text-charcoal dark:text-cream tracking-tight">
+                <h2 className="font-serif text-2xl sm:text-3xl font-bold text-charcoal dark:text-cream tracking-tight">
                   COSMOBIT Latest Release
                 </h2>
               </div>
               <Link
                 to="/magazine"
-                className="link-editorial"
+                className="link-editorial text-xs"
               >
                 <span>View Complete Issue Archive</span>
                 <ChevronRight className="w-4 h-4" />
               </Link>
             </div>
 
-            {/* Asymmetrical 2-Column Spread */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
-              {/* Cover Plinth (5 Columns) */}
-              <div className="lg:col-span-5 relative">
-                <div className="relative aspect-[3/4] max-w-sm mx-auto lg:max-w-none bg-canvas dark:bg-obsidian border border-charcoal/15 dark:border-cream/15 p-3">
+            {/* Asymmetrical 2-Column Spread with Reduced Image Size */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
+              {/* Cover Plinth (Reduced size, authentic book folio) */}
+              <div className="lg:col-span-4 flex justify-center">
+                <div className="relative aspect-[3/4] max-w-[210px] sm:max-w-[240px] w-full bg-canvas dark:bg-obsidian border border-charcoal/15 dark:border-cream/15 p-2 shadow-sm">
                   <img
                     src={featuredIssue.cover_image_url}
                     alt={featuredIssue.title}
-                    className="w-full h-full object-cover grayscale-[15%] contrast-105"
+                    className="w-full h-full object-cover"
                   />
-                  <div className="absolute bottom-6 left-6 right-6 p-4 bg-canvas/90 dark:bg-obsidian/90 backdrop-blur-sm border border-charcoal/10 dark:border-cream/10 text-xs font-mono">
-                    <span className="text-[10px] uppercase tracking-widest text-olive dark:text-sage font-bold block">
+                  <div className="absolute bottom-4 left-4 right-4 p-2.5 bg-canvas/95 dark:bg-obsidian/95 backdrop-blur-sm border border-charcoal/10 dark:border-cream/10 text-xs font-mono">
+                    <span className="text-[9px] uppercase tracking-widest text-olive dark:text-sage font-bold block">
                       Official Docket
                     </span>
-                    <span className="text-charcoal dark:text-cream font-bold">
+                    <span className="text-charcoal dark:text-cream font-bold text-[11px]">
                       Volume {featuredIssue.volume} • Issue {featuredIssue.issue_number}
                     </span>
                   </div>
                 </div>
               </div>
 
-              {/* Editorial Narrative (7 Columns) */}
-              <div className="lg:col-span-7 space-y-6">
+              {/* Editorial Narrative (8 Columns) */}
+              <div className="lg:col-span-8 space-y-4">
                 <div className="inline-block px-2.5 py-1 text-[10px] font-mono uppercase tracking-widest bg-canvas dark:bg-obsidian border border-charcoal/15 dark:border-cream/15 text-charcoal dark:text-cream">
-                  Session {featuredIssue.academic_year}
+                  Session {featuredIssue.academic_year || '2026-27'}
                 </div>
 
-                <h3 className="font-serif text-3xl sm:text-4xl lg:text-5xl font-bold text-charcoal dark:text-cream leading-tight">
+                <h3 className="font-serif text-2xl sm:text-3xl font-bold text-charcoal dark:text-cream leading-tight">
                   {featuredIssue.title}
                 </h3>
 
                 {featuredIssue.theme && (
-                  <p className="font-serif italic text-lg sm:text-xl text-olive dark:text-sage">
+                  <p className="font-serif italic text-base sm:text-lg text-olive dark:text-sage">
                     Theme: “{featuredIssue.theme}”
                   </p>
                 )}
 
-                <p className="font-sans text-sm sm:text-base text-charcoal-muted dark:text-cream-muted leading-relaxed font-normal">
+                <p className="font-sans text-xs sm:text-sm text-charcoal-muted dark:text-cream-muted leading-relaxed font-normal">
                   {featuredIssue.editorial_note ||
                     'The official periodical of the Department of CSE chronicles breakthroughs in distributed architectures, AI agent topologies, student innovations, and campus milestones.'}
                 </p>
 
-                <div className="pt-4 flex flex-wrap items-center gap-4">
+                <div className="pt-2 flex flex-wrap items-center gap-3">
                   <button
                     onClick={() => setSelectedIssue(featuredIssue)}
                     className="btn-editorial-solid"
@@ -261,30 +305,29 @@ export const LandingPage: React.FC = () => {
         </section>
       )}
 
-      {/* 3. COSMOS FORUM EVENTS: Asymmetric Editorial Agenda (No AI card grids) */}
-      <section className="py-24 sm:py-36 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-8 mb-12 border-b editorial-rule">
+      {/* 3. DEPARTMENT EVENTS: Modern Block Grid */}
+      <section className="py-14 sm:py-18 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto border-t border-charcoal/10 dark:border-cream/10">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 mb-8 border-b border-charcoal/10 dark:border-cream/10">
           <div>
-            <span className="text-[10px] uppercase tracking-editorial font-mono text-olive dark:text-sage font-bold block mb-1">
-              Collegiate Assembly & Competitions
+            <span className="text-[10px] uppercase tracking-widest font-mono text-olive dark:text-sage font-bold block mb-1">
+              Department Events &amp; Competitions
             </span>
-            <h2 className="font-serif text-3xl sm:text-5xl font-black text-charcoal dark:text-cream tracking-tight">
-              Upcoming Forum Events
+            <h2 className="text-2xl sm:text-3xl font-bold text-charcoal dark:text-cream tracking-tight">
+              Upcoming Events
             </h2>
           </div>
           <Link
             to="/events"
-            className="link-editorial"
+            className="link-editorial text-xs"
           >
             <span>Full Semester Calendar</span>
             <ChevronRight className="w-4 h-4" />
           </Link>
         </div>
 
-        {/* Timetable / Agenda rows with hairline division */}
-        <div className="divide-y editorial-rule">
-          {events.map((evt, idx) => {
-            const seatsRemaining = Math.max(0, evt.max_capacity - evt.current_count);
+        {/* Highlighted Event Cards in Block Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {events.map((evt) => {
             const dateObj = new Date(evt.start_time);
             const monthStr = dateObj.toLocaleString('en-US', { month: 'short' }).toUpperCase();
             const dayStr = dateObj.getDate().toString().padStart(2, '0');
@@ -292,61 +335,51 @@ export const LandingPage: React.FC = () => {
             return (
               <div
                 key={evt.id}
-                className="py-10 first:pt-0 last:pb-0 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start group"
+                className="p-5 sm:p-6 border border-charcoal/12 dark:border-cream/12 bg-canvas-subtle/40 dark:bg-obsidian-subtle/40 hover:border-olive/50 dark:hover:border-sage/50 transition-all flex flex-col justify-between space-y-4 group"
               >
-                {/* Date Plaque (2 Columns) */}
-                <div className="lg:col-span-2 flex items-baseline lg:flex-col lg:items-start gap-3">
-                  <span className="font-serif text-4xl sm:text-5xl font-black text-olive dark:text-sage">
-                    {dayStr}
-                  </span>
-                  <div className="flex flex-col">
-                    <span className="font-mono text-xs font-bold tracking-widest text-charcoal dark:text-cream">
-                      {monthStr}
-                    </span>
-                    <span className="font-mono text-[10px] text-charcoal-subtle dark:text-cream-subtle">
-                      {dateObj.getFullYear()}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Event Description & Title (7 Columns) */}
-                <div className="lg:col-span-7 space-y-3">
-                  <div className="flex items-center gap-3">
-                    <span className="text-[10px] uppercase tracking-widest font-mono font-bold text-olive dark:text-sage">
+                <div className="space-y-3">
+                  {/* Top Bar: Date plaque & Category */}
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] uppercase tracking-wider font-mono font-bold px-2 py-0.5 bg-canvas dark:bg-obsidian border border-charcoal/15 dark:border-cream/15 text-olive dark:text-sage">
                       {evt.category}
                     </span>
-                    <span className="text-[10px] font-mono text-charcoal-subtle dark:text-cream-subtle">
-                      • {seatsRemaining > 0 ? `${seatsRemaining} seats available` : 'Full capacity'}
-                    </span>
+                    <div className="text-right">
+                      <span className="text-xs font-bold text-charcoal dark:text-cream block">
+                        {monthStr} {dayStr}, {dateObj.getFullYear()}
+                      </span>
+                    </div>
                   </div>
 
-                  <h3 className="font-serif text-2xl sm:text-3xl font-bold text-charcoal dark:text-cream leading-snug group-hover:text-olive dark:group-hover:text-sage transition-colors">
+                  {/* Title */}
+                  <h3 className="text-base sm:text-lg font-bold text-charcoal dark:text-cream leading-snug group-hover:text-olive dark:group-hover:text-sage transition-colors line-clamp-2">
                     {evt.title}
                   </h3>
 
-                  <p className="font-sans text-xs sm:text-sm text-charcoal-muted dark:text-cream-muted leading-relaxed max-w-2xl font-normal">
+                  {/* Description */}
+                  <p className="text-xs text-charcoal-muted dark:text-cream-muted leading-relaxed line-clamp-3">
                     {evt.description}
                   </p>
 
-                  <div className="flex flex-wrap items-center gap-6 pt-2 text-xs font-mono text-charcoal-subtle dark:text-cream-subtle">
+                  {/* Meta details */}
+                  <div className="space-y-1.5 pt-1 text-xs text-charcoal-subtle dark:text-cream-subtle font-mono">
                     <div className="flex items-center gap-1.5">
-                      <Clock className="w-3.5 h-3.5" />
+                      <Clock className="w-3.5 h-3.5 text-olive dark:text-sage flex-shrink-0" />
                       <span>{dateObj.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
                     </div>
                     <div className="flex items-center gap-1.5">
-                      <MapPin className="w-3.5 h-3.5" />
-                      <span>{evt.venue}</span>
+                      <MapPin className="w-3.5 h-3.5 text-olive dark:text-sage flex-shrink-0" />
+                      <span className="truncate">{evt.venue}</span>
                     </div>
                   </div>
                 </div>
 
-                {/* Event Registration CTA (3 Columns) */}
-                <div className="lg:col-span-3 lg:text-right pt-2 lg:pt-0">
+                {/* Event Registration CTA */}
+                <div className="pt-3 border-t border-charcoal/10 dark:border-cream/10">
                   <button
                     onClick={() => setSelectedEvent(evt)}
-                    className="btn-editorial-solid w-full sm:w-auto"
+                    className="btn-editorial-solid w-full text-xs py-2 flex items-center justify-center gap-1.5"
                   >
-                    <span>Register Seat</span>
+                    <span>Register</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                 </div>
@@ -356,156 +389,114 @@ export const LandingPage: React.FC = () => {
         </div>
       </section>
 
-      {/* 4. INTEL & RESEARCH ARTICLES: High-Contrast Magazine Broadsheet Layout */}
+      {/* 4. INTEL & RESEARCH ARTICLES: Side-by-Side Medium Size Block Cards */}
       {articles.length > 0 && (
-        <section className="w-full bg-canvas-subtle dark:bg-obsidian-subtle py-24 sm:py-36 transition-colors duration-300">
+        <section className="w-full bg-canvas-subtle/60 dark:bg-obsidian-subtle/60 py-14 sm:py-18 border-t border-b border-charcoal/10 dark:border-cream/10 transition-colors duration-300">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             {/* Header */}
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-8 mb-12 border-b editorial-rule">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 mb-8 border-b border-charcoal/10 dark:border-cream/10">
               <div>
-                <span className="text-[10px] uppercase tracking-editorial font-mono text-olive dark:text-sage font-bold block mb-1">
-                  Departmental Intel & Scholarship
+                <span className="text-[10px] uppercase tracking-widest font-mono text-olive dark:text-sage font-bold block mb-1">
+                  Departmental Scholarship
                 </span>
-                <h2 className="font-serif text-3xl sm:text-5xl font-black text-charcoal dark:text-cream tracking-tight">
-                  Featured Essays & Papers
+                <h2 className="text-2xl sm:text-3xl font-bold text-charcoal dark:text-cream tracking-tight">
+                  Featured Articles
                 </h2>
               </div>
               <Link
                 to="/articles"
-                className="link-editorial"
+                className="link-editorial text-xs"
               >
-                <span>Browse All Dispatches</span>
+                <span>Browse All Articles</span>
                 <ChevronRight className="w-4 h-4" />
               </Link>
             </div>
 
-            {/* Asymmetrical Broadsheet Grid: 1 Hero Story + 3 Secondary Columns */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16">
-              {/* Lead Article (7 Columns) */}
-              {leadArticle && (
-                <div className="lg:col-span-7 space-y-6">
-                  {leadArticle.cover_image_url && (
-                    <div className="aspect-[16/9] w-full bg-canvas dark:bg-obsidian overflow-hidden border border-charcoal/15 dark:border-cream/15">
-                      <img
-                        src={leadArticle.cover_image_url}
-                        alt={leadArticle.title}
-                        className="w-full h-full object-cover grayscale-[10%]"
-                      />
-                    </div>
-                  )}
-
-                  <div className="space-y-3">
-                    <div className="flex items-center gap-3">
-                      <span className="text-[10px] font-mono uppercase tracking-widest font-bold text-olive dark:text-sage">
-                        {leadArticle.category}
-                      </span>
-                      <span className="text-[10px] font-mono text-charcoal-subtle dark:text-cream-subtle">
-                        • {leadArticle.read_time_minutes} min read
-                      </span>
-                    </div>
-
-                    <h3 className="font-serif text-3xl sm:text-4xl font-bold text-charcoal dark:text-cream leading-tight hover:text-olive dark:hover:text-sage transition-colors">
-                      <Link to={`/articles/${leadArticle.slug}`}>
-                        {leadArticle.title}
-                      </Link>
-                    </h3>
-
-                    <p className="font-sans text-sm sm:text-base text-charcoal-muted dark:text-cream-muted leading-relaxed font-normal">
-                      {leadArticle.excerpt}
-                    </p>
-
-                    <div className="pt-3 flex items-center justify-between">
-                      <div className="text-xs font-mono text-charcoal-subtle dark:text-cream-subtle">
-                        By <span className="font-bold text-charcoal dark:text-cream">{leadArticle.author_name}</span> ({leadArticle.author_role})
-                      </div>
-                      <Link
-                        to={`/articles/${leadArticle.slug}`}
-                        className="link-editorial"
-                      >
-                        <span>Read Full Paper</span>
-                        <ArrowRight className="w-3.5 h-3.5" />
-                      </Link>
+            {/* Side by Side Grid of Medium Cards with Real Magazine Photos */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {articles.slice(0, 6).map((art) => (
+                <article
+                  key={art.id}
+                  className="flex flex-col justify-between border border-charcoal/12 dark:border-cream/12 bg-canvas dark:bg-obsidian hover:border-olive/50 dark:hover:border-sage/50 transition-all group overflow-hidden"
+                >
+                  <div className="relative h-44 w-full bg-canvas-muted dark:bg-obsidian-muted overflow-hidden border-b border-charcoal/10 dark:border-cream/10">
+                    <img
+                      src={getOriginalMagazineImage(art)}
+                      alt={art.title}
+                      className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                      loading="lazy"
+                    />
+                    <div className="absolute top-2.5 left-2.5 px-2 py-0.5 bg-canvas/90 dark:bg-obsidian/90 backdrop-blur-sm border border-charcoal/10 dark:border-cream/10 text-[9px] uppercase tracking-wider text-olive dark:text-sage font-bold">
+                      {art.category}
                     </div>
                   </div>
-                </div>
-              )}
 
-              {/* Secondary Articles Stack (5 Columns) */}
-              <div className="lg:col-span-5 space-y-8 divide-y editorial-rule">
-                {secondaryArticles.map((art, idx) => (
-                  <article
-                    key={art.id}
-                    className="pt-8 first:pt-0 space-y-2 group"
-                  >
-                    <div className="flex items-center gap-3">
-                      <span className="text-[9px] font-mono uppercase tracking-widest font-bold text-olive dark:text-sage">
-                        {art.category}
-                      </span>
-                      <span className="text-[10px] font-mono text-charcoal-subtle dark:text-cream-subtle">
-                        {art.read_time_minutes} min read
-                      </span>
+                  <div className="p-5 flex-1 flex flex-col justify-between space-y-3">
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between text-[11px] text-charcoal-subtle dark:text-cream-subtle font-mono">
+                        <span>{art.read_time_minutes} min read</span>
+                        <span>{art.author_name}</span>
+                      </div>
+                      <h3 className="text-base font-bold text-charcoal dark:text-cream leading-snug group-hover:text-olive dark:group-hover:text-sage transition-colors line-clamp-2">
+                        <Link to={`/articles/${art.slug}`}>
+                          {art.title}
+                        </Link>
+                      </h3>
+                      <p className="text-xs text-charcoal-muted dark:text-cream-muted line-clamp-2 leading-relaxed">
+                        {art.excerpt}
+                      </p>
                     </div>
 
-                    <h4 className="font-serif text-xl sm:text-2xl font-bold text-charcoal dark:text-cream leading-snug group-hover:text-olive dark:group-hover:text-sage transition-colors">
-                      <Link to={`/articles/${art.slug}`}>
-                        {art.title}
-                      </Link>
-                    </h4>
-
-                    <p className="font-sans text-xs sm:text-sm text-charcoal-muted dark:text-cream-muted line-clamp-2 leading-relaxed">
-                      {art.excerpt}
-                    </p>
-
-                    <div className="pt-1 flex items-center justify-between text-xs font-mono">
-                      <span className="text-charcoal-subtle dark:text-cream-subtle">
-                        {art.author_name}
+                    <div className="pt-2 border-t border-charcoal/10 dark:border-cream/10 flex items-center justify-between text-xs">
+                      <span className="text-[11px] text-charcoal-subtle dark:text-cream-subtle truncate max-w-[150px]">
+                        {art.author_role}
                       </span>
                       <Link
                         to={`/articles/${art.slug}`}
-                        className="link-editorial text-xs"
+                        className="link-editorial text-xs flex-shrink-0"
                       >
-                        <span>Examine</span>
+                        <span>Read</span>
                         <ArrowRight className="w-3 h-3" />
                       </Link>
                     </div>
-                  </article>
-                ))}
-              </div>
+                  </div>
+                </article>
+              ))}
             </div>
           </div>
         </section>
       )}
 
-      {/* 5. HALL OF FAME & DEPARTMENTAL HIGHLIGHTS: Extracted from Magazine Publishes */}
+      {/* 5. HALL OF FAME & DEPARTMENTAL HIGHLIGHTS */}
       {achievements.length > 0 && (
-        <section className="py-24 sm:py-36 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-8 mb-12 border-b editorial-rule">
+        <section className="py-16 sm:py-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto border-t border-charcoal/10 dark:border-cream/10">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 mb-8 border-b border-charcoal/10 dark:border-cream/10">
             <div>
-              <span className="text-[10px] uppercase tracking-editorial font-mono text-olive dark:text-sage font-bold block mb-1">
+              <span className="text-[10px] uppercase tracking-widest font-mono text-olive dark:text-sage font-bold block mb-1">
                 Extracted from Official COSMOBIT Publications
               </span>
-              <h2 className="font-serif text-3xl sm:text-5xl font-black text-charcoal dark:text-cream tracking-tight">
-                Departmental Hall of Fame & Highlights
+              <h2 className="font-serif text-2xl sm:text-3xl font-bold text-charcoal dark:text-cream tracking-tight">
+                Departmental Hall of Fame &amp; Highlights
               </h2>
             </div>
             <span className="text-xs font-mono text-charcoal-subtle dark:text-cream-subtle">
-              Public Ledger of Excellence
+              Academic Session 2026-27
             </span>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {achievements.map((ach) => (
               <div
                 key={ach.id}
-                className="p-8 bg-canvas-subtle dark:bg-obsidian-subtle border-t-2 border-olive dark:border-sage space-y-4 flex flex-col justify-between"
+                className="p-6 bg-canvas-subtle/50 dark:bg-obsidian-subtle/50 border border-charcoal/10 dark:border-cream/10 border-t-2 border-t-olive dark:border-t-sage space-y-3 flex flex-col justify-between hover:border-olive/40 dark:hover:border-sage/40 transition-colors"
               >
-                <div className="space-y-3">
+                <div className="space-y-2.5">
                   <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-widest text-charcoal-subtle dark:text-cream-subtle">
                     <span className="font-bold text-olive dark:text-sage">{ach.category}</span>
-                    <span>{ach.academic_year}</span>
+                    <span>{ach.academic_year || '2026-27'}</span>
                   </div>
 
-                  <h3 className="font-serif font-bold text-xl text-charcoal dark:text-cream leading-snug">
+                  <h3 className="font-serif font-bold text-lg text-charcoal dark:text-cream leading-snug">
                     {ach.title}
                   </h3>
 
